@@ -89,8 +89,8 @@ describe.skipIf(!url)("database schema + RLS", () => {
         as(NIGHTSHIFT, () =>
           db.query(
             `insert into audio_media (project_id, variant, storage_path, mime_type, file_size_bytes, duration_seconds)
-             values ($1, 'comparison_a', 'x', $2, $3, $4)`,
-            [pid, mime, size, secs],
+             values ($1, 'comparison_a', $5, $2, $3, $4)`,
+            [pid, mime, size, secs, `${NIGHTSHIFT}/${pid}/comparison_a-x.mp3`],
           ),
         ),
       ).rejects.toThrow(/check constraint/);
@@ -102,8 +102,8 @@ describe.skipIf(!url)("database schema + RLS", () => {
       as(NIGHTSHIFT, () =>
         db.query(
           `insert into projects (creator_id, slug, title, category, ai_disclosure, cover_image_path)
-           values ($1, 'bad-ai', 'Bad', 'session', 'Mostly Human', 'x.png')`,
-          [NIGHTSHIFT],
+           values ($1, 'bad-ai', 'Bad', 'session', 'Mostly Human', $2)`,
+          [NIGHTSHIFT, `${NIGHTSHIFT}/x.png`],
         ),
       ),
     ).rejects.toThrow(/check constraint/);
@@ -115,8 +115,8 @@ describe.skipIf(!url)("database schema + RLS", () => {
         for (let i = 0; i < 11; i++) {
           await db.query(
             `insert into projects (creator_id, slug, title, category, ai_disclosure, cover_image_path)
-             values ($1, $2, 'Burst', 'session', 'Human-Performed', 'x.png')`,
-            [NIGHTSHIFT, `burst-${i}`],
+             values ($1, $2, 'Burst', 'session', 'Human-Performed', $3)`,
+            [NIGHTSHIFT, `burst-${i}`, `${NIGHTSHIFT}/x.png`],
           );
         }
       }),
@@ -133,16 +133,19 @@ describe.skipIf(!url)("database schema + RLS", () => {
       as(LENA, () =>
         db.query(
           `insert into challenge_submissions (challenge_id, creator_id, title, ai_disclosure, audio_storage_path, duration_seconds)
-           values ($1, $2, 'Late', 'Human-Performed', 'x', 30)`,
-          [rows[0].id, LENA],
+           values ($1, $2, 'Late', 'Human-Performed', $3, 30)`,
+          [rows[0].id, LENA, `${rows[0].id}/${LENA}/late.mp3`],
         ),
       ),
     ).rejects.toThrow(/row-level security/);
     await db.query("delete from challenges where id = $1", [rows[0].id]);
   });
 
-  it("exports the calling user's data", async () => {
+  it("exports the calling user's data (v2: account + uploads)", async () => {
     const data = await as(NIGHTSHIFT, async () => (await db.query("select export_my_data() as d")).rows[0].d);
+    expect(data.format_version).toBe(2);
+    expect(data.account.email).toBe("nightshift@seed.auxdrop.invalid");
+    expect(data.uploads).toEqual([]);
     expect(data.profile.username).toBe("nightshift");
     expect(data.projects).toHaveLength(2);
     expect(data.projects[0].audio.length).toBeGreaterThan(0);

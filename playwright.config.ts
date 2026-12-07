@@ -14,11 +14,14 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   // Runs against a production build so tests match what Vercel serves.
-  // No Supabase credentials are needed: Explore reads local seed data.
+  // No Supabase credentials are needed: Explore reads local seed data, and
+  // AUXDROP_LOCAL_DEMO=1 turns on the in-memory auth/publish backend so the
+  // sign-up → publish → project → profile flow runs end to end.
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
         command: `npm run build && npx next start -p ${PORT}`,
+        env: { ...(process.env as Record<string, string>), AUXDROP_LOCAL_DEMO: "1" },
         url: baseURL,
         timeout: 180_000,
         // Set PW_REUSE_SERVER=1 to test against an already-running `npm run dev`.

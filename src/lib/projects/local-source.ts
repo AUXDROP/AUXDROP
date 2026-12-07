@@ -1,0 +1,94 @@
+/**
+ * Read model for the no-Supabase backends: built-in seed projects plus
+ * (in "local" mode) projects published to the in-memory store.
+ */
+import type { CreatorProfile, ExploreProject, ProjectDetail } from "../types";
+import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
+import { getSeedExploreProjects } from "../seed/to-explore";
+import { localStore, type LocalProject } from "../local/store";
+import { publicStorageUrl } from "../storage-url";
+
+export function seedCreatorProfiles(): CreatorProfile[] {
+  return SEED_CREATORS.map((c) => ({
+    id: c.id,
+    username: c.username,
+    displayName: c.displayName,
+    bio: c.bio,
+    location: c.location,
+    avatarUrl: null,
+    roles: c.roles,
+    externalLinks: [],
+  }));
+}
+
+function localProfiles(): CreatorProfile[] {
+  return [...localStore().profiles.values()].map((p) => ({
+    id: p.id,
+    username: p.username,
+    displayName: p.displayName,
+    bio: p.bio,
+    location: p.location,
+    avatarUrl: null,
+    roles: p.roles,
+    externalLinks: p.externalLinks,
+  }));
+}
+
+function localProjectToDetail(p: LocalProject, creators: Map<string, CreatorProfile>): ProjectDetail | null {
+  const c = creators.get(p.creatorId);
+  if (!c) return null;
+  return {
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    description: p.description,
+    category: p.category,
+    genres: p.genres,
+    bpm: p.bpm,
+    aiDisclosure: p.aiDisclosure,
+    coverImageUrl: publicStorageUrl("project-artwork", p.coverImagePath),
+    createdAt: p.createdAt,
+    playsCount: p.playsCount,
+    creator: { id: c.id, username: c.username, displayName: c.displayName, roles: c.roles },
+    audio: p.audio.map((a) => ({
+      id: a.id,
+      variant: a.variant,
+      label: a.label,
+      url: publicStorageUrl("project-audio", a.storagePath),
+      mimeType: a.mimeType,
+      durationSeconds: a.durationSeconds,
+    })),
+    credits: p.credits,
+    productionNotes: p.productionNotes,
+    daw: p.daw,
+    externalLinks: p.externalLinks,
+  };
+}
+
+/** All projects visible without Supabase. `includeLocal` is false in "none" mode. */
+export function getLocalProjectDetails(includeLocal: boolean): ProjectDetail[] {
+  const seedNotes = new Map(SEED_PROJECTS.map((p) => [p.id, p.productionNotes]));
+  const seed: ProjectDetail[] = getSeedExploreProjects().map((p) => ({
+    ...p,
+    productionNotes: seedNotes.get(p.id) ?? "",
+    daw: null,
+    externalLinks: [],
+  }));
+  if (!includeLocal) return seed;
+  const creators = new Map([...seedCreatorProfiles(), ...localProfiles()].map((c) => [c.id, c]));
+  const local = [...localStore().projects.values()]
+    .map((p) => localProjectToDetail(p, creators))
+    .filter((p): p is ProjectDetail => p !== null);
+  return [...local, ...seed];
+}
+
+export function getLocalCreatorProfiles(includeLocal: boolean): CreatorProfile[] {
+  return includeLocal ? [...seedCreatorProfiles(), ...localProfiles()] : seedCreatorProfiles();
+}
+
+/** Strips detail-only fields so Explore payloads stay small. */
+export function toExploreProject(p: ProjectDetail): ExploreProject {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { productionNotes, daw, externalLinks, ...rest } = p;
+  return rest;
+}

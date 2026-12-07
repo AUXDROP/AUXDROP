@@ -6,8 +6,9 @@ Portfolio-first discovery, showcase, and free-challenge platform for music creat
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000 (runs on sample data until Supabase is configured)
+npm run dev        # http://localhost:3000 (sample data + in-memory demo accounts until Supabase is configured)
 npm run test:all   # typecheck + unit + DB/RLS + Playwright
 ```
 
-Slice 1 (this build): dark brand tokens, shared top nav, Explore with filter strip and seed projects, single-stream inline audio with A/B comparison, full schema + RLS + storage buckets, and automated tests.
+- **Slice 1:** dark brand tokens, shared top nav, Explore with filter strip and seed projects, single-stream inline audio with A/B comparison, full schema + RLS + storage buckets, and automated tests.
+- **Slice 2:** `/auth` (sign-in/sign-up with `?next=` redirect), `/publish` (audio + artwork upload with client and server validation of type, size, and duration), `/projects/[slug]`, `/u/[username]`, `/account` (data export + account deletion), migration 2 (publish RPC, tighter RLS, upload quota).
