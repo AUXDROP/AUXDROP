@@ -21,7 +21,8 @@ export default defineConfig({
     ? undefined
     : {
         command: `npm run build && npx next start -p ${PORT}`,
-        env: { ...(process.env as Record<string, string>), AUXDROP_LOCAL_DEMO: "1" },
+        // Sign-ups whose username starts with "e2eadmin" are admins (local demo backend only).
+        env: { ...(process.env as Record<string, string>), AUXDROP_LOCAL_DEMO: "1", AUXDROP_LOCAL_ADMINS: "e2eadmin*" },
         url: baseURL,
         timeout: 180_000,
         // Set PW_REUSE_SERVER=1 to test against an already-running `npm run dev`.

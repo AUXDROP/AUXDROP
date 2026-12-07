@@ -91,6 +91,44 @@ export interface LocalUploadLogEntry {
   createdAt: number;
 }
 
+export interface LocalReport {
+  id: string;
+  reporterId: string | null;
+  targetType: "project" | "profile" | "challenge_submission";
+  targetId: string;
+  reason: string;
+  details: string;
+  status: "open" | "reviewing" | "resolved" | "dismissed";
+  resolutionNote: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+/** Admin-created challenges, or admin edits of seed challenges (same id). */
+export interface LocalChallenge {
+  id: string;
+  slug: string;
+  title: string;
+  prompt: string;
+  rules: string;
+  category: ProjectCategory;
+  /** project-artwork path, or a /seed/ path; null = no cover. */
+  coverImagePath: string | null;
+  startsAt: string;
+  endsAt: string;
+  allowPortfolioPromotion: boolean;
+}
+
+export interface LocalModerationAction {
+  adminId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface LocalStore {
   secret: string;
   users: Map<string, LocalUser>;
@@ -99,6 +137,13 @@ export interface LocalStore {
   submissions: Map<string, LocalSubmission>;
   objects: Map<string, LocalObject>;
   uploadLog: LocalUploadLogEntry[];
+  // Slice 4 (mirrors migration 20261207120000_slice4_moderation_admin.sql)
+  reports: Map<string, LocalReport>;
+  /** Hidden content, keyed `${targetType}:${id}` (projects.hidden_at etc.). */
+  hidden: Map<string, { hiddenAt: string; hiddenBy: string }>;
+  challenges: Map<string, LocalChallenge>;
+  deletedChallenges: Set<string>;
+  moderationLog: LocalModerationAction[];
 }
 
 /** Hard cap on bytes held in memory across all local uploads. */
@@ -118,9 +163,21 @@ export function localStore(): LocalStore {
       submissions: new Map(),
       objects: new Map(),
       uploadLog: [],
+      reports: new Map(),
+      hidden: new Map(),
+      challenges: new Map(),
+      deletedChallenges: new Set(),
+      moderationLog: [],
     };
   }
-  return g[KEY]!;
+  // A dev server that started before Slice 4 keeps its old store across hot reloads.
+  const st = g[KEY]!;
+  st.reports ??= new Map();
+  st.hidden ??= new Map();
+  st.challenges ??= new Map();
+  st.deletedChallenges ??= new Set();
+  st.moderationLog ??= [];
+  return st;
 }
 
 /** Test helper: wipe all local data (keeps the session secret). */
@@ -132,6 +189,21 @@ export function resetLocalStore(): void {
   s.submissions.clear();
   s.objects.clear();
   s.uploadLog.length = 0;
+  s.reports.clear();
+  s.hidden.clear();
+  s.challenges.clear();
+  s.deletedChallenges.clear();
+  s.moderationLog.length = 0;
+}
+
+export const hiddenKey = (targetType: string, id: string) => `${targetType}:${id}`;
+
+/** Local mirror of the RLS rule: hidden rows (and anything by a hidden creator) are not public. */
+export function isLocallyHidden(targetType: "project" | "profile" | "challenge_submission", id: string, creatorId?: string): boolean {
+  const h = localStore().hidden;
+  if (h.size === 0) return false;
+  if (h.has(hiddenKey(targetType, id))) return true;
+  return !!creatorId && h.has(hiddenKey("profile", creatorId));
 }
 
 export const objectKey = (bucket: string, path: string) => `${bucket}:${path}`;

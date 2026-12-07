@@ -12,6 +12,7 @@ import { EntryCard } from "@/components/challenges/EntryCard";
 import { getEntriesByCreator } from "@/lib/challenges/queries";
 import { skipOptimizer } from "@/components/projects/ProjectCard";
 import Image from "next/image";
+import { ReportButton } from "@/components/moderation/ReportButton";
 
 type Params = Promise<{ username: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -61,6 +62,9 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <CopyLinkButton path={`/u/${profile.username}`} />
+          {!isOwner && (
+            <ReportButton targetType="profile" targetId={profile.id} targetLabel={`${profile.displayName} (@${profile.username})`} />
+          )}
           {isOwner && (
             <>
               <Link href="/account/profile" data-testid="edit-profile" className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">

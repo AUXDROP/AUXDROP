@@ -11,13 +11,37 @@ import {
   seedChallengeCoverPath,
   seedEntryAudioPath,
 } from "../seed/data";
-import { localStore } from "../local/store";
+import { isLocallyHidden, localStore } from "../local/store";
 import { publicStorageUrl } from "../storage-url";
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 /** Captured once per server process so windows don't drift while it runs. */
 const BASE = Date.now();
+
+/**
+ * Challenges without Supabase: the seed challenges with any admin edits
+ * applied, minus admin-deleted ones, plus admin-created ones (local mode).
+ */
+export function localChallengeRows(): Omit<Challenge, "entryCount">[] {
+  const s = localStore();
+  const seed = seedChallengeRows().filter((c) => !s.deletedChallenges.has(c.id) && !s.challenges.has(c.id));
+  const admin = [...s.challenges.values()]
+    .filter((c) => !s.deletedChallenges.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      title: c.title,
+      prompt: c.prompt,
+      rules: c.rules,
+      category: c.category,
+      coverImageUrl: c.coverImagePath ? publicStorageUrl("project-artwork", c.coverImagePath) : null,
+      startsAt: c.startsAt,
+      endsAt: c.endsAt,
+      allowPortfolioPromotion: c.allowPortfolioPromotion,
+    }));
+  return [...admin, ...seed];
+}
 
 export function seedChallengeRows(): Omit<Challenge, "entryCount">[] {
   return SEED_CHALLENGES.map((c) => ({
@@ -65,7 +89,8 @@ export function localEntryRows(includeLocal: boolean): LocalEntryRow[] {
     promotedProjectId: null,
     createdAt: new Date(BASE + (start.get(e.challengeId) ?? 0) * DAY + e.enteredAfterHours * HOUR).toISOString(),
   }));
-  if (!includeLocal) return seed;
+  const visible = (r: LocalEntryRow) => !isLocallyHidden("challenge_submission", r.id, r.creatorId);
+  if (!includeLocal) return seed.filter(visible);
   const local = [...localStore().submissions.values()].map((s) => ({
     id: s.id,
     challengeId: s.challengeId,
@@ -80,7 +105,7 @@ export function localEntryRows(includeLocal: boolean): LocalEntryRow[] {
     promotedProjectId: s.promotedProjectId,
     createdAt: s.createdAt,
   }));
-  return [...local, ...seed];
+  return [...local, ...seed].filter(visible);
 }
 
 export function toChallengeEntry(

@@ -18,7 +18,7 @@ export function exportLocalData(userId: string) {
       p.credits.filter((c) => username && c.creditedUsername === username).map((c) => ({ project_id: p.id, ...c })),
     ),
     challenge_submissions: [...s.submissions.values()].filter((x) => x.creatorId === userId),
-    moderation_reports_filed: [],
+    moderation_reports_filed: [...s.reports.values()].filter((r) => r.reporterId === userId),
     uploads: s.uploadLog
       .filter((e) => e.userId === userId)
       .map((e) => ({ bucket: e.bucket, path: e.path, created_at: new Date(e.createdAt).toISOString() })),
@@ -37,6 +37,13 @@ export function deleteLocalAccount(userId: string): boolean {
   for (const [id, x] of s.submissions) if (x.creatorId === userId) s.submissions.delete(id);
   for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);
   for (let i = s.uploadLog.length - 1; i >= 0; i--) if (s.uploadLog[i]!.userId === userId) s.uploadLog.splice(i, 1);
+  // Filed reports keep their content but drop the reporter link and details (like delete_my_account()).
+  for (const r of s.reports.values()) {
+    if (r.reporterId === userId) {
+      r.reporterId = null;
+      r.details = "";
+    }
+  }
   s.profiles.delete(userId);
   s.users.delete(userId);
   return true;

@@ -5,7 +5,7 @@ import { createSupabasePublicClient } from "../supabase/server";
 import { publicStorageUrl } from "../storage-url";
 import { getLocalCreatorProfiles, getLocalProjectDetails } from "../projects/local-source";
 import { profileImageUrl } from "../projects/queries";
-import { localEntryRows, seedChallengeRows, toChallengeEntry } from "./local-source";
+import { localEntryRows, localChallengeRows, toChallengeEntry } from "./local-source";
 import { sortChallenges } from "./status";
 
 const CHALLENGE_COLUMNS = `id, slug, title, prompt, rules, category, cover_image_path, starts_at, ends_at,
@@ -99,7 +99,7 @@ function localModel() {
   const rows = localEntryRows(includeLocal);
   const creators = new Map<string, CreatorProfile>(getLocalCreatorProfiles(includeLocal).map((c) => [c.id, c]));
   const slugs = new Map(getLocalProjectDetails(includeLocal).map((p) => [p.id, p.slug]));
-  const challenges = seedChallengeRows().map((c) => ({ ...c, entryCount: rows.filter((r) => r.challengeId === c.id).length }));
+  const challenges = localChallengeRows().map((c) => ({ ...c, entryCount: rows.filter((r) => r.challengeId === c.id).length }));
   const bySlugId = new Map(challenges.map((c) => [c.id, { slug: c.slug, title: c.title }]));
   const entries = rows
     .map((r) => toChallengeEntry(r, creators, slugs))

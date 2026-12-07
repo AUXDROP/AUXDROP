@@ -9,7 +9,7 @@ import { limiter } from "../rate-limit";
 import { bufferReader } from "../validation/audio-metadata";
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES } from "../validation/audio";
 import { ARTWORK_BUCKET, type PublishBackend } from "./service";
-import { seedChallengeRows } from "../challenges/local-source";
+import { localChallengeRows } from "../challenges/local-source";
 import { challengeStatus } from "../challenges/status";
 
 const HOUR = 60 * 60 * 1000;
@@ -145,7 +145,7 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
     // ---- Slice 3 (mirrors the challenge_submissions / promote / profile rules in migration 3)
     checkSubmissionRateLimit: () => limiter("submission").check(`submission:${userId}`).allowed,
     async getChallenge(challengeId) {
-      const c = seedChallengeRows().find((x) => x.id === challengeId);
+      const c = localChallengeRows().find((x) => x.id === challengeId);
       return c ? { id: c.id, startsAt: c.startsAt, endsAt: c.endsAt, allowPortfolioPromotion: c.allowPortfolioPromotion } : null;
     },
     async findOwnSubmission(by) {
