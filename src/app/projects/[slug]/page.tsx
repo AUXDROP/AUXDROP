@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, ROLE_LABELS } from "@/lib/types";
 import { AiBadge } from "@/components/projects/AiBadge";
 import { ProjectCard, skipOptimizer, toPlayableTrack } from "@/components/projects/ProjectCard";
 import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
+import { ReportButton } from "@/components/moderation/ReportButton";
 
 type Params = Promise<{ slug: string }>;
 
@@ -99,6 +100,10 @@ export default async function ProjectPage({ params }: { params: Params }) {
               </ul>
             </section>
           )}
+
+          <div>
+            <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} className="-ml-2" />
+          </div>
         </div>
       </div>
 

@@ -5,7 +5,7 @@
 import type { CreatorProfile, ExploreProject, ProjectDetail } from "../types";
 import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
 import { getSeedExploreProjects } from "../seed/to-explore";
-import { localStore, type LocalProject } from "../local/store";
+import { isLocallyHidden, localStore, type LocalProject } from "../local/store";
 import { publicStorageUrl } from "../storage-url";
 
 export function seedCreatorProfiles(): CreatorProfile[] {
@@ -76,16 +76,18 @@ export function getLocalProjectDetails(includeLocal: boolean): ProjectDetail[] {
     daw: null,
     externalLinks: [],
   }));
-  if (!includeLocal) return seed;
+  const visible = (p: ProjectDetail) => !isLocallyHidden("project", p.id, p.creator.id);
+  if (!includeLocal) return seed.filter(visible);
   const creators = new Map([...seedCreatorProfiles(), ...localProfiles()].map((c) => [c.id, c]));
   const local = [...localStore().projects.values()]
     .map((p) => localProjectToDetail(p, creators))
     .filter((p): p is ProjectDetail => p !== null);
-  return [...local, ...seed];
+  return [...local, ...seed].filter(visible);
 }
 
 export function getLocalCreatorProfiles(includeLocal: boolean): CreatorProfile[] {
-  return includeLocal ? [...seedCreatorProfiles(), ...localProfiles()] : seedCreatorProfiles();
+  const all = includeLocal ? [...seedCreatorProfiles(), ...localProfiles()] : seedCreatorProfiles();
+  return all.filter((c) => !isLocallyHidden("profile", c.id));
 }
 
 /** Strips detail-only fields so Explore payloads stay small. */

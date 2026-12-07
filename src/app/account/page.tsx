@@ -5,12 +5,14 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { authUrl } from "@/lib/auth/redirect";
 import { signOutAction } from "@/app/auth/actions";
 import { DeleteAccountForm } from "@/components/auth/DeleteAccountForm";
+import { getAdminContext } from "@/lib/moderation/backend-for-user";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
 export default async function AccountPage() {
   const user = await getCurrentUser();
   if (!user) redirect(authUrl("/account"));
+  const isAdmin = !!(await getAdminContext());
   const card = "flex flex-col gap-3 rounded-lg border border-ax-border bg-ax-dark p-5";
 
   return (
@@ -22,6 +24,16 @@ export default async function AccountPage() {
           <Link href={`/u/${user.username}`} className="text-ax-white hover:underline">@{user.username}</Link>
         </p>
       </header>
+
+      {isAdmin && (
+        <section className={`${card} border-ax-signal/40`} aria-labelledby="admin-h">
+          <h2 id="admin-h" className="font-display text-lg font-semibold">Admin</h2>
+          <p className="text-sm text-ax-silver">Review reports, hide content, and manage challenges.</p>
+          <Link href="/admin" data-testid="admin-link" className="self-start rounded-md bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
+            Open admin
+          </Link>
+        </section>
+      )}
 
       <section className={card} aria-labelledby="export-h">
         <h2 id="export-h" className="font-display text-lg font-semibold">Export your data</h2>

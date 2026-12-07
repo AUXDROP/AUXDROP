@@ -6,6 +6,7 @@ import { formatDuration } from "@/lib/validation/audio";
 import { PlayButton } from "@/components/projects/PlayButton";
 import { AiBadge } from "@/components/projects/AiBadge";
 import { skipOptimizer } from "@/components/projects/ProjectCard";
+import { ReportButton } from "@/components/moderation/ReportButton";
 
 const FALLBACK_COVER = "/icons/auxdrop_original_icon.svg";
 
@@ -56,6 +57,7 @@ export function EntryCard({ entry, coverUrl, showChallenge = false }: { entry: C
               In portfolio
             </Link>
           )}
+          <ReportButton targetType="challenge_submission" targetId={entry.id} targetLabel={entry.title} className="ml-auto !px-1 !py-0.5" />
         </div>
       </div>
     </article>
