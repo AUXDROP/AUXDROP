@@ -14,9 +14,26 @@ export function getSupabasePublicConfig(): { url: string; key: string } | null {
   return { url, key };
 }
 
-export function getSiteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")
-  );
+/**
+ * Absolute site origin for auth redirects and metadata. Tolerates a value typed
+ * without a scheme ("auxdrop.com") or with a trailing slash, and ignores an
+ * unparseable one, so a typo in Vercel env vars can't fail the build.
+ */
+export function getSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const candidates = [
+    env.NEXT_PUBLIC_SITE_URL,
+    env.VERCEL_ENV === "production" ? env.VERCEL_PROJECT_PRODUCTION_URL : undefined,
+    env.VERCEL_URL,
+  ];
+  for (const raw of candidates) {
+    const value = raw?.trim();
+    if (!value) continue;
+    const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    try {
+      return new URL(withScheme).origin;
+    } catch {
+      console.warn(`[env] Ignoring invalid site URL: ${value}`);
+    }
+  }
+  return "http://localhost:3000";
 }

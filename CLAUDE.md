@@ -135,6 +135,12 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
 5. Verify: open `<deployment-url>/api/health` (`backend: "supabase"`, `secretKeyConfigured: true`), play two tracks on Explore and confirm only one plays at a time, then run the Slice 2 smoke test below.
    Do **not** set `AUXDROP_LOCAL_DEMO` on Vercel.
 6. Optional: `npx vercel link` and `npx vercel env pull .env.local` to sync env vars to your machine.
+7. **If the live URL shows Vercel's plain `404: NOT_FOUND` page** (not the AUXDROP-styled 404), the deployment isn't serving the app. `vercel.json` pins framework `nextjs`, `npm ci`, and `npm run build`; also check in the dashboard:
+   - Settings → **Build and Deployment**: Framework Preset **Next.js**; Root Directory **empty** (the app is at the repo root); Output Directory override **off**; Node.js **22.x**.
+   - Settings → **Environments → Production**: branch tracking is **`main`**.
+   - Deployments: the newest **Production** deployment is from `main` at the latest commit and is **Ready** (a failed build serves nothing). Open its Build Logs if not.
+   - Settings → **Domains**: the URL you open is attached to this project (a `*.vercel.app` alias from a deleted or other project also returns `NOT_FOUND`).
+   - Then Deployments → newest Production → ⋯ → **Redeploy** (untick "Use existing Build Cache"). `/api/health` reports the deployed `commit`.
 
 ### C. Slice 2 smoke test (Preview or Production, after A + B)
 1. Signed out, open `/publish` → you land on `/auth?next=%2Fpublish`. Create an account → confirm the email → you return to `/publish` and the nav shows **Publish** + your avatar.

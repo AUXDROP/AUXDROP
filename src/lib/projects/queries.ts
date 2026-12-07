@@ -108,10 +108,13 @@ export async function getCreatorPortfolio(
     .select("id, username, display_name, bio, location, avatar_url, roles, external_links")
     .eq("username", handle)
     .maybeSingle();
-  if (error || !p) {
-    if (error) console.error("[profile] Supabase query failed:", error.message);
-    return null;
+  if (error) {
+    // Same fallback as Explore/project pages: if the database isn't reachable or
+    // migrated yet, seed creators linked from seed cards must still resolve.
+    console.error("[profile] Supabase query failed, serving seed data:", error.message);
+    return seedPortfolio(handle);
   }
+  if (!p) return null;
   const profile: CreatorProfile = {
     id: p.id,
     username: p.username,
@@ -133,6 +136,16 @@ export async function getCreatorPortfolio(
     profile,
     projects: ((rows ?? []) as unknown as ProjectRow[]).map((r) => toExploreProject(toProjectDetail(r))),
   };
+}
+
+function seedPortfolio(handle: string): { profile: CreatorProfile; projects: ExploreProject[] } | null {
+  const profile = getLocalCreatorProfiles(false).find((c) => c.username === handle);
+  if (!profile) return null;
+  const projects = getLocalProjectDetails(false)
+    .filter((p) => p.creator.id === profile.id)
+    .map(toExploreProject)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { profile, projects };
 }
 
 interface ProjectRow {
