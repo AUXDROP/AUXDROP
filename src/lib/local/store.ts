@@ -22,11 +22,16 @@ export interface LocalProfile {
   location: string | null;
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
+  /** Storage paths in project-artwork (same rule as profiles.avatar_url / banner_url). */
+  avatarPath?: string | null;
+  bannerPath?: string | null;
   createdAt: string;
 }
 
 export interface LocalAudio {
   id: string;
+  /** Defaults to project-audio; promoted challenge entries reuse challenge-audio. */
+  bucket?: "project-audio" | "challenge-audio";
   variant: AudioVariant;
   label: string;
   storagePath: string;
@@ -51,8 +56,25 @@ export interface LocalProject {
   daw: string | null;
   createdAt: string;
   playsCount: number;
+  sourceSubmissionId?: string | null;
   audio: LocalAudio[];
   credits: { creditedName: string; roleLabel: string; creditedUsername?: string }[];
+}
+
+export interface LocalSubmission {
+  id: string;
+  challengeId: string;
+  creatorId: string;
+  title: string;
+  notes: string;
+  aiDisclosure: AiDisclosure;
+  audioStoragePath: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  durationSeconds: number;
+  audioLabel: string | null;
+  promotedProjectId: string | null;
+  createdAt: string;
 }
 
 export interface LocalObject {
@@ -74,6 +96,7 @@ export interface LocalStore {
   users: Map<string, LocalUser>;
   profiles: Map<string, LocalProfile>;
   projects: Map<string, LocalProject>;
+  submissions: Map<string, LocalSubmission>;
   objects: Map<string, LocalObject>;
   uploadLog: LocalUploadLogEntry[];
 }
@@ -92,6 +115,7 @@ export function localStore(): LocalStore {
       users: new Map(),
       profiles: new Map(),
       projects: new Map(),
+      submissions: new Map(),
       objects: new Map(),
       uploadLog: [],
     };
@@ -105,6 +129,7 @@ export function resetLocalStore(): void {
   s.users.clear();
   s.profiles.clear();
   s.projects.clear();
+  s.submissions.clear();
   s.objects.clear();
   s.uploadLog.length = 0;
 }

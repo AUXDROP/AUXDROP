@@ -44,3 +44,11 @@ grant usage on schema public, auth, storage to anon, authenticated, service_role
 grant execute on function auth.uid() to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
+-- Supabase extensions schema (pg_trgm lives here on hosted projects).
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+
+-- Stand-in for the event-trigger helper Supabase adds to new projects; the
+-- Slice 3 migration revokes its public execute grant.
+create function public.rls_auto_enable() returns event_trigger language plpgsql as $$ begin end; $$;

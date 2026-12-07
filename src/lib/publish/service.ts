@@ -35,8 +35,8 @@ export const ARTWORK_BUCKET = "project-artwork";
 export const AUDIO_BUCKET = "project-audio";
 
 export interface UploadTarget {
-  /** Which file in the request this target is for: "artwork" or an audio variant. */
-  slot: "artwork" | AudioVariant;
+  /** Which file in the request this target is for: "artwork", an audio variant, "entry", "avatar", or "banner". */
+  slot: string;
   bucket: string;
   path: string;
   /** Supabase signed-upload token (Supabase backend). */
@@ -76,6 +76,49 @@ export interface PublishRow {
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
+/** A challenge entry row (columns of challenge_submissions). */
+export interface SubmissionRow {
+  challenge_id: string;
+  title: string;
+  notes: string;
+  ai_disclosure: string;
+  audio_storage_path: string;
+  mime_type: string;
+  file_size_bytes: number;
+  duration_seconds: number;
+  audio_label: string | null;
+}
+
+/** Payload for promote_challenge_entry(). */
+export interface PromoteRow extends Omit<PublishRow, "audio" | "ai_disclosure"> {
+  submission_id: string;
+}
+
+export interface ProfileRow {
+  display_name: string;
+  bio: string;
+  location: string | null;
+  roles: string[];
+  external_links: { label: string; url: string }[];
+  /** Omitted = unchanged; null = cleared. */
+  avatar_url?: string | null;
+  banner_url?: string | null;
+}
+
+export interface ChallengeWindow {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  allowPortfolioPromotion: boolean;
+}
+
+export interface OwnSubmission {
+  id: string;
+  challengeId: string;
+  audioStoragePath: string;
+  promotedProjectId: string | null;
+}
+
 /** What a storage/database backend must provide. */
 export interface PublishBackend {
   userId: string;
@@ -89,6 +132,19 @@ export interface PublishBackend {
   remove(bucket: string, paths: string[]): Promise<void>;
   slugTaken(slug: string): Promise<boolean>;
   insertProject(row: PublishRow): Promise<Result<{ slug: string }>>;
+
+  // Slice 3: challenges + profile
+  /** Separate app-level limiter for challenge entries (10/hour, like the DB trigger). */
+  checkSubmissionRateLimit(): boolean;
+  getChallenge(challengeId: string): Promise<ChallengeWindow | null>;
+  /** The caller's entry in a challenge (or by id), if any. */
+  findOwnSubmission(by: { challengeId: string } | { id: string }): Promise<OwnSubmission | null>;
+  insertSubmission(row: SubmissionRow): Promise<Result<{ id: string }>>;
+  /** Deletes the caller's open, unpromoted entry; returns its audio path. */
+  withdrawSubmission(id: string): Promise<Result<{ path: string }>>;
+  promoteSubmission(row: PromoteRow): Promise<Result<{ slug: string }>>;
+  /** Updates the caller's profile; returns the image paths it replaced. */
+  updateProfile(row: ProfileRow): Promise<Result<{ previous: { avatar: string | null; banner: string | null } }>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -167,38 +223,22 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
   }
 
   // Artwork: real size + magic bytes.
-  const artStat = await backend.stat(ARTWORK_BUCKET, artworkPath);
-  if (!artStat) return fail("Artwork upload not found. Please try again.", "artwork");
-  if (artStat.size > MAX_IMAGE_BYTES) return fail("Artwork must be 5 MB or smaller.", "artwork");
-  const artHead = await backend.reader(ARTWORK_BUCKET, artworkPath)(0, 64);
-  const artType = sniffType(artHead);
-  if (!artType || !artType.startsWith("image/")) return fail("Artwork must be JPEG, PNG, or WebP.", "artwork");
+  const art = await verifyStoredImage(backend, artworkPath, "Artwork");
+  if (!art.ok) return fail(art.error, "artwork");
 
   // Audio: real size, format from magic bytes, duration from headers.
   const audioRows: PublishRow["audio"] = [];
   for (const a of audio) {
     const field = `audio.${a.variant}`;
-    const st = await backend.stat(AUDIO_BUCKET, a.path);
-    if (!st) return fail("Audio upload not found. Please try again.", field);
-    if (st.size <= 0) return fail("The audio file is empty.", field);
-    if (st.size > MAX_AUDIO_BYTES) return fail("Audio files must be 25 MB or smaller.", field);
-    const probe = await probeAudio(backend.reader(AUDIO_BUCKET, a.path), st.size);
-    const mime = probe.type ? AUDIO_MIME_BY_SNIFF[probe.type] : undefined;
-    if (!mime) return fail("That file isn't a valid MP3, WAV, or FLAC.", field);
-    if (st.contentType && !mimeMatches(probe.type, st.contentType)) {
-      return fail("File contents don't match its audio format.", field);
-    }
-    if (probe.durationSeconds === null || !Number.isFinite(probe.durationSeconds) || probe.durationSeconds <= 0) {
-      return fail("Couldn't read the audio duration. Try re-exporting the file.", field);
-    }
-    if (probe.durationSeconds > MAX_AUDIO_SECONDS + 0.5) return fail("Audio must be 10 minutes or shorter.", field);
+    const v = await verifyStoredAudio(backend, AUDIO_BUCKET, a.path);
+    if (!v.ok) return fail(v.error, field);
     audioRows.push({
       variant: a.variant,
       label: a.label || DEFAULT_VARIANT_LABELS[a.variant],
       storage_path: a.path,
-      mime_type: mime,
-      file_size_bytes: st.size,
-      duration_seconds: Math.min(MAX_AUDIO_SECONDS, Math.max(1, Math.round(probe.durationSeconds))),
+      mime_type: v.mimeType,
+      file_size_bytes: v.size,
+      duration_seconds: v.durationSeconds,
     });
   }
 
@@ -211,6 +251,51 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
     return result;
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Stored-file checks shared by publishing, challenge entries, promotion, and profiles.
+// ---------------------------------------------------------------------------
+
+export type VerifiedAudio = { ok: true; mimeType: string; size: number; durationSeconds: number } | { ok: false; error: string };
+
+/** Real size, format from magic bytes, and duration from the file header (never the client's numbers). */
+export async function verifyStoredAudio(backend: PublishBackend, bucket: string, path: string): Promise<VerifiedAudio> {
+  const st = await backend.stat(bucket, path);
+  if (!st) return { ok: false, error: "Audio upload not found. Please try again." };
+  if (st.size <= 0) return { ok: false, error: "The audio file is empty." };
+  if (st.size > MAX_AUDIO_BYTES) return { ok: false, error: "Audio files must be 25 MB or smaller." };
+  const probe = await probeAudio(backend.reader(bucket, path), st.size);
+  const mime = probe.type ? AUDIO_MIME_BY_SNIFF[probe.type] : undefined;
+  if (!mime) return { ok: false, error: "That file isn't a valid MP3, WAV, or FLAC." };
+  if (st.contentType && !mimeMatches(probe.type, st.contentType)) {
+    return { ok: false, error: "File contents don't match its audio format." };
+  }
+  if (probe.durationSeconds === null || !Number.isFinite(probe.durationSeconds) || probe.durationSeconds <= 0) {
+    return { ok: false, error: "Couldn't read the audio duration. Try re-exporting the file." };
+  }
+  if (probe.durationSeconds > MAX_AUDIO_SECONDS + 0.5) return { ok: false, error: "Audio must be 10 minutes or shorter." };
+  return {
+    ok: true,
+    mimeType: mime,
+    size: st.size,
+    durationSeconds: Math.min(MAX_AUDIO_SECONDS, Math.max(1, Math.round(probe.durationSeconds))),
+  };
+}
+
+/** Real size + JPEG/PNG/WebP magic bytes for an object in project-artwork. */
+export async function verifyStoredImage(
+  backend: PublishBackend,
+  path: string,
+  label = "Image",
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const st = await backend.stat(ARTWORK_BUCKET, path);
+  if (!st) return { ok: false, error: `${label} upload not found. Please try again.` };
+  if (st.size > MAX_IMAGE_BYTES) return { ok: false, error: `${label} must be 5 MB or smaller.` };
+  const head = await backend.reader(ARTWORK_BUCKET, path)(0, 64);
+  const type = sniffType(head);
+  if (!type || !type.startsWith("image/")) return { ok: false, error: `${label} must be JPEG, PNG, or WebP.` };
+  return { ok: true };
 }
 
 export function toRow(

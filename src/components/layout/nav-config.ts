@@ -4,8 +4,8 @@
  */
 export const NAV_ITEMS = [
   { href: "/", label: "Explore", enabled: true },
-  { href: "/challenges", label: "Challenges", enabled: false },
-  { href: "/creators", label: "Creators", enabled: false },
+  { href: "/challenges", label: "Challenges", enabled: true },
+  { href: "/creators", label: "Creators", enabled: true },
 ] as const;
 
 export const visibleNavItems = () => NAV_ITEMS.filter((i) => i.enabled);

@@ -1,0 +1,108 @@
+import "server-only";
+import type { CreatorProfile, CreatorRole, ExploreProject, SearchHit } from "../types";
+import { ROLE_LABELS } from "../types";
+import { getBackendMode } from "../backend";
+import { createSupabasePublicClient } from "../supabase/server";
+import { getLocalCreatorProfiles, getLocalProjectDetails, toExploreProject } from "../projects/local-source";
+import { getProjectsByIds, profileImageUrl } from "../projects/queries";
+import { MIN_QUERY_LENGTH, SEARCH_THRESHOLD, normalizeQuery, scoreFields } from "./fuzzy";
+
+const LIMIT = 24;
+
+/** Same weights as search_catalog() in migration 3. */
+export function scoreProject(q: string, p: ExploreProject): number {
+  return scoreFields(q, [
+    [p.title, 1],
+    [p.creator.displayName, 0.8],
+    [p.creator.username, 0.8],
+    [p.genres.join(" "), 0.85],
+    [p.description, 0.6],
+  ]);
+}
+
+export function scoreCreator(q: string, c: CreatorProfile): number {
+  return scoreFields(q, [
+    [c.displayName, 1],
+    [c.username, 1],
+    [c.location, 0.7],
+    [c.roles.map((r) => ROLE_LABELS[r]).join(" "), 0.7],
+  ]);
+}
+
+/** In-memory fuzzy search (local/seed data). Description only counts as a substring hit, like the SQL. */
+export function searchLocal(q: string, projects: ExploreProject[], creators: CreatorProfile[]) {
+  const top = <T>(xs: { score: number; item: T }[]) =>
+    xs.filter((x) => x.score > SEARCH_THRESHOLD).sort((a, b) => b.score - a.score).slice(0, LIMIT);
+  const nq = normalizeQuery(q);
+  return {
+    projects: top(
+      projects.map((p) => ({
+        item: p,
+        score: Math.max(
+          scoreFields(q, [[p.title, 1], [p.creator.displayName, 0.8], [p.creator.username, 0.8], [p.genres.join(" "), 0.85]]),
+          p.description.toLowerCase().includes(nq) ? 0.6 : 0,
+        ),
+      })),
+    ),
+    creators: top(creators.map((c) => ({ item: c, score: scoreCreator(q, c) }))),
+  };
+}
+
+/** Fuzzy search across published projects and creators. */
+export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[]; creators: SearchHit[] }> {
+  const q = normalizeQuery(raw);
+  if (q.length < MIN_QUERY_LENGTH) return { projects: [], creators: [] };
+
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    const includeLocal = getBackendMode() === "local";
+    const r = searchLocal(q, getLocalProjectDetails(includeLocal).map(toExploreProject), getLocalCreatorProfiles(includeLocal));
+    return {
+      projects: r.projects.map((x) => ({ kind: "project", score: x.score, project: x.item })),
+      creators: r.creators.map((x) => ({ kind: "creator", score: x.score, creator: x.item })),
+    };
+  }
+
+  const { data, error } = await supabase.rpc("search_catalog", { p_query: q, p_limit: LIMIT });
+  if (error || !data) {
+    console.error("[search] search_catalog failed:", error?.message);
+    return { projects: [], creators: [] };
+  }
+  const rows = data as { kind: "project" | "creator"; id: string; score: number }[];
+  const score = new Map(rows.map((r) => [r.id, r.score]));
+  const projectIds = rows.filter((r) => r.kind === "project").map((r) => r.id);
+  const creatorIds = rows.filter((r) => r.kind === "creator").map((r) => r.id);
+
+  const [projects, creatorRows] = await Promise.all([
+    getProjectsByIds(projectIds),
+    creatorIds.length
+      ? supabase.from("profiles").select("id, username, display_name, bio, location, avatar_url, banner_url, roles").in("id", creatorIds)
+      : Promise.resolve({ data: [] as never[] }),
+  ]);
+  const creatorsById = new Map<string, CreatorProfile>(
+    ((creatorRows.data ?? []) as {
+      id: string; username: string; display_name: string; bio: string; location: string | null;
+      avatar_url: string | null; banner_url: string | null; roles: CreatorRole[];
+    }[]).map((c) => [
+      c.id,
+      {
+        id: c.id,
+        username: c.username,
+        displayName: c.display_name,
+        bio: c.bio ?? "",
+        location: c.location,
+        avatarUrl: profileImageUrl(c.avatar_url),
+        bannerUrl: profileImageUrl(c.banner_url),
+        roles: c.roles,
+        externalLinks: [],
+      },
+    ]),
+  );
+  return {
+    projects: projects.map((p) => ({ kind: "project", score: score.get(p.id) ?? 0, project: p })),
+    creators: creatorIds
+      .map((id) => creatorsById.get(id))
+      .filter((c): c is CreatorProfile => !!c)
+      .map((c) => ({ kind: "creator", score: score.get(c.id) ?? 0, creator: c })),
+  };
+}

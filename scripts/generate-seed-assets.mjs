@@ -13,7 +13,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { SEED_CREATORS, SEED_PROJECTS } = await import(path.join(root, "src/lib/seed/data.ts"));
+const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath } =
+  await import(path.join(root, "src/lib/seed/data.ts"));
+// Existing audio is kept (encoder output can differ between ffmpeg builds); pass --force to rebuild it.
+const FORCE = process.argv.includes("--force");
 
 const audioDir = path.join(root, "public/seed/audio");
 const artDir = path.join(root, "public/seed/art");
@@ -90,10 +93,10 @@ function wav(samples) {
   return buf;
 }
 
-for (const p of SEED_PROJECTS) {
-  for (const a of p.audio) {
-    const base = path.join(audioDir, `${p.slug}-${a.variant}`);
-    const data = wav(synth(p.bpm, a.tone, a.durationSeconds, hash(p.slug)));
+function writeAudio(base, data) {
+  if (!FORCE && existsSync(`${base}.${AUDIO_EXT}`)) return;
+  mkdirSync(path.dirname(base), { recursive: true });
+  {
     if (hasFfmpeg) {
       writeFileSync(`${base}.wav`, data);
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-codec:a", "libmp3lame", "-b:a", "96k", `${base}.mp3`]);
@@ -104,10 +107,20 @@ for (const p of SEED_PROJECTS) {
   }
 }
 
-// ---------- artwork ----------
 for (const p of SEED_PROJECTS) {
-  const rnd = seeded(hash(p.slug));
-  const [c1, c2] = p.palette;
+  for (const a of p.audio) {
+    writeAudio(path.join(audioDir, `${p.slug}-${a.variant}`), wav(synth(p.bpm, a.tone, a.durationSeconds, hash(p.slug))));
+  }
+}
+for (const e of SEED_CHALLENGE_ENTRIES) {
+  const rel = seedEntryAudioPath(e).replace(/\.mp3$/, "");
+  writeAudio(path.join(root, "public", rel), wav(synth(e.bpm, e.tone, e.durationSeconds, hash(e.id))));
+}
+
+// ---------- artwork ----------
+function coverSvg(key, palette) {
+  const rnd = seeded(hash(key));
+  const [c1, c2] = palette;
   const bars = Array.from({ length: 24 }, (_, i) => {
     const h = 40 + rnd() * 260;
     return `<rect x="${60 + i * 20}" y="${300 - h / 2}" width="10" height="${h.toFixed(0)}" rx="5" fill="#F7F7F5" opacity="${(0.25 + rnd() * 0.6).toFixed(2)}"/>`;
@@ -117,8 +130,10 @@ for (const p of SEED_PROJECTS) {
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
 <radialGradient id="r" cx="${cx}" cy="${cy}" r="320" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7F7F5" stop-opacity="0.18"/><stop offset="1" stop-color="#F7F7F5" stop-opacity="0"/></radialGradient></defs>
 <rect width="600" height="600" fill="url(#g)"/><rect width="600" height="600" fill="url(#r)"/>${bars}</svg>\n`;
-  writeFileSync(path.join(artDir, `${p.slug}.svg`), svg);
+  return svg;
 }
+for (const p of SEED_PROJECTS) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
+for (const c of SEED_CHALLENGES) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
 
 // ---------- supabase/seed.sql ----------
 const q = (v) => (v === null || v === undefined ? "null" : `'${String(v).replace(/'/g, "''")}'`);
@@ -165,13 +180,29 @@ for (const p of SEED_PROJECTS) {
   });
   lines.push("");
 }
-lines.push(
-  "insert into public.challenges (slug, title, prompt, rules, starts_at, ends_at)",
-  "values ('flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression.', 'Free entry. One submission per creator. Max 10 minutes, MP3/WAV/FLAC up to 25 MB. Disclose any AI use.', now(), now() + interval '14 days')",
-  "on conflict (slug) do nothing;",
-  "",
-  "commit;",
-  "",
-);
+// Challenges are SQL-managed (no admin UI yet). Re-running the seed refreshes
+// their windows relative to now(), which keeps a demo database lively.
+const days = (n) => `now() + interval '${n} days'`;
+lines.push("-- Challenges (edit or add rows here or in the SQL Editor; there is no admin UI yet).");
+for (const c of SEED_CHALLENGES) {
+  lines.push(
+    "insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)",
+    `values (${q(c.id)}, ${q(c.slug)}, ${q(c.title)}, ${q(c.prompt)}, ${q(c.rules)}, ${q(c.category)}, ${q(seedChallengeCoverPath(c))}, ${c.allowPortfolioPromotion}, ${days(c.startsInDays)}, ${days(c.endsInDays)})`,
+    "on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,",
+    "  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;",
+  );
+}
+lines.push("");
+const slugById = new Map(SEED_CHALLENGES.map((c) => [c.id, c.slug]));
+const startById = new Map(SEED_CHALLENGES.map((c) => [c.id, c.startsInDays]));
+for (const e of SEED_CHALLENGE_ENTRIES) {
+  lines.push(
+    "insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)",
+    `select ${q(e.id)}, c.id, ${q(e.creatorId)}, ${q(e.title)}, ${q(e.notes)}, ${q(e.aiDisclosure)}, ${q(seedEntryAudioPath(e))}, 'audio/mpeg', 0, ${e.durationSeconds}, ${days(startById.get(e.challengeId))} + interval '${e.enteredAfterHours} hours'`,
+    `from public.challenges c where c.slug = ${q(slugById.get(e.challengeId))}`,
+    "on conflict (challenge_id, creator_id) do nothing;",
+  );
+}
+lines.push("", "commit;", "");
 writeFileSync(path.join(root, "supabase/seed.sql"), lines.join("\n"));
-console.log(`Generated ${SEED_PROJECTS.length} projects (${AUDIO_EXT} audio), artwork, and supabase/seed.sql`);
+console.log(`Generated ${SEED_PROJECTS.length} projects, ${SEED_CHALLENGES.length} challenges, ${SEED_CHALLENGE_ENTRIES.length} entries (${AUDIO_EXT} audio), artwork, and supabase/seed.sql`);

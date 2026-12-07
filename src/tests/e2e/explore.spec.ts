@@ -22,11 +22,12 @@ test.describe("Explore", () => {
     const viewport = page.viewportSize()!;
     expect(firstCard!.y).toBeLessThan(viewport.height * 0.5);
 
-    // Shared top nav: logo, built sections only, auth actions.
+    // Shared top nav: logo, Explore | Challenges | Creators, auth actions.
     const nav = page.getByRole("navigation", { name: "Primary" });
     await expect(nav.getByRole("link", { name: "AUXDROP home" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Explore", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Challenges" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Challenges", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Creators", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Start Portfolio" })).toBeVisible();
   });
 
@@ -83,7 +84,7 @@ test.describe("Explore", () => {
     await page.goto("/");
     await page.getByTestId("filter-category-sound_design").click();
     await expect(page).toHaveURL(/category=sound_design/);
-    await expect(page.getByTestId("project-card")).toHaveCount(2);
+    await expect(seedCards(page)).toHaveCount(2);
     for (const cat of await page.getByTestId("project-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-category")))) {
       expect(cat).toBe("sound_design");
     }
@@ -92,19 +93,15 @@ test.describe("Explore", () => {
     await page.getByTestId("filter-sort-latest").click();
     await expect(page).toHaveURL(/sort=latest/);
     await expect(page).toHaveURL(/category=sound_design/);
-    await expect(page.getByTestId("project-card").first()).toContainText("Reactor UI Pack");
+    await expect(seedCards(page).first()).toContainText("Reactor UI Pack");
 
     // Clicking the active channel clears it.
     await page.getByTestId("filter-category-sound_design").click();
     await expect(seedCards(page)).toHaveCount(10);
   });
 
-  test("search narrows results and shows an empty state", async ({ page, isMobile }) => {
-    await page.goto("/");
-    const box = page.locator(isMobile ? "#mobile-search" : "#nav-search");
-    await box.fill("drill");
-    await box.press("Enter");
-    await expect(page).toHaveURL(/q=drill/);
+  test("?q= still narrows the Explore grid and shows an empty state", async ({ page }) => {
+    await page.goto("/?q=drill");
     await expect(page.getByTestId("project-card")).toHaveCount(1);
     await expect(page.getByTestId("search-summary")).toContainText("1 result");
 
