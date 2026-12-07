@@ -39,7 +39,7 @@ export function NowPlayingBar() {
           width={40}
           height={40}
           className="h-10 w-10 shrink-0 rounded"
-          unoptimized={track.coverImageUrl.endsWith(".svg")}
+          unoptimized={track.coverImageUrl.endsWith(".svg") || track.coverImageUrl.startsWith("/api/")}
         />
         <div className="min-w-0 sm:w-56">
           <p className="truncate text-sm font-semibold text-ax-white" data-testid="now-playing-title">

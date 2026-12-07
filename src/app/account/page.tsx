@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { getCurrentUser } from "@/lib/auth/session";
+import { authUrl } from "@/lib/auth/redirect";
+import { signOutAction } from "@/app/auth/actions";
+import { DeleteAccountForm } from "@/components/auth/DeleteAccountForm";
+
+export const metadata: Metadata = { title: "Account", robots: { index: false } };
+
+export default async function AccountPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect(authUrl("/account"));
+  const card = "flex flex-col gap-3 rounded-lg border border-ax-border bg-ax-dark p-5";
+
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pb-32 pt-8 sm:px-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold tracking-tight">Account</h1>
+        <p className="mt-1 text-sm text-ax-silver">
+          Signed in as <span className="text-ax-white">{user.email}</span> ·{" "}
+          <Link href={`/u/${user.username}`} className="text-ax-white hover:underline">@{user.username}</Link>
+        </p>
+      </header>
+
+      <section className={card} aria-labelledby="export-h">
+        <h2 id="export-h" className="font-display text-lg font-semibold">Export your data</h2>
+        <p className="text-sm text-ax-silver">
+          Download a JSON file with your account, profile, projects, credits, challenge entries, reports, and upload history.
+        </p>
+        <a href="/api/account/export" download data-testid="export-data"
+          className="self-start rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+          Download my data
+        </a>
+      </section>
+
+      <section className={card} aria-labelledby="signout-h">
+        <h2 id="signout-h" className="font-display text-lg font-semibold">Sign out</h2>
+        <form action={signOutAction}>
+          <input type="hidden" name="next" value="/" />
+          <button type="submit" data-testid="sign-out" className="rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+            Sign out
+          </button>
+        </form>
+      </section>
+
+      <section className={`${card} border-status-error/40`} aria-labelledby="delete-h">
+        <h2 id="delete-h" className="font-display text-lg font-semibold text-status-error">Delete account</h2>
+        <p className="text-sm text-ax-silver">
+          Permanently removes your profile, projects, uploaded audio and artwork, and challenge entries. Credits on other
+          creators&apos; projects keep your name but stop linking to you. This can&apos;t be undone, so export your data first.
+        </p>
+        <DeleteAccountForm username={user.username} />
+      </section>
+    </main>
+  );
+}

@@ -1,33 +1,59 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/brand/Logo";
+import { AuthForm } from "@/components/auth/AuthForm";
+import { getBackendMode } from "@/lib/backend";
+import { getCurrentUser } from "@/lib/auth/session";
+import { safeNext } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
-/**
- * Placeholder for the focused auth flow (Slice 2: Supabase Auth with ?next=
- * redirect back to the starting page). Kept so nav actions don't 404.
- */
-export default async function AuthPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** Focused sign-in / sign-up. Sends the user back to ?next= (same-site paths only). */
+export default async function AuthPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const rawNext = typeof sp.next === "string" ? sp.next : "/";
-  // Only allow same-site relative redirects.
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const next = safeNext(typeof sp.next === "string" ? sp.next : "/");
+  const mode = sp.mode === "signup" ? "signup" : "signin";
+
+  if (await getCurrentUser()) redirect(next);
+
+  const backend = getBackendMode();
+  const heading = mode === "signup" ? "Start your portfolio" : "Welcome back";
 
   return (
-    <main className="mx-auto flex min-h-[70dvh] max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
-      <LogoMark className="h-12 w-14" />
-      <h1 className="font-display text-2xl font-bold">Accounts are coming soon</h1>
-      <p className="text-sm text-ax-silver">
-        Sign in and portfolio publishing arrive in the next build. Until then, explore what creators are making.
-      </p>
-      <Link href={next} className="rounded-md bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
-        Back to Explore
-      </Link>
+    <main className="mx-auto flex min-h-[80dvh] w-full max-w-sm flex-col justify-center gap-6 px-6 py-10">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <LogoMark className="h-12 w-14" />
+        <h1 className="font-display text-2xl font-bold">{heading}</h1>
+        {next !== "/" && <p className="text-sm text-ax-silver">You&apos;ll go straight back to where you were.</p>}
+      </div>
+
+      {sp.error === "link" && (
+        <p role="alert" className="rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-status-warning">
+          That link has expired or was already used. Sign in, or create your account again.
+        </p>
+      )}
+
+      {backend === "none" ? (
+        <div className="rounded-lg border border-ax-border bg-ax-dark p-6 text-center" data-testid="auth-unavailable">
+          <p className="text-sm text-ax-silver">
+            Accounts aren&apos;t connected on this deployment yet. Explore what creators are making in the meantime.
+          </p>
+          <Link href="/" className="mt-4 inline-block rounded-md bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
+            Back to Explore
+          </Link>
+        </div>
+      ) : (
+        <AuthForm key={mode} mode={mode} next={next} />
+      )}
+
+      {backend === "local" && (
+        <p className="text-center text-xs text-ax-muted" data-testid="local-demo-note">
+          Local demo mode: accounts and uploads live in server memory until restart.
+        </p>
+      )}
     </main>
   );
 }

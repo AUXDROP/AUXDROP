@@ -47,3 +47,18 @@ export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.
     },
   };
 }
+
+/** Process-wide limiters (per server instance; see note above). */
+const KEY = Symbol.for("auxdrop.rateLimiters");
+type G = typeof globalThis & { [KEY]?: Record<keyof typeof RATE_LIMITS, ReturnType<typeof createRateLimiter>> };
+
+export function limiter(name: keyof typeof RATE_LIMITS) {
+  const g = globalThis as G;
+  g[KEY] ??= {
+    upload: createRateLimiter(RATE_LIMITS.upload),
+    submission: createRateLimiter(RATE_LIMITS.submission),
+    report: createRateLimiter(RATE_LIMITS.report),
+    auth: createRateLimiter(RATE_LIMITS.auth),
+  };
+  return g[KEY][name];
+}

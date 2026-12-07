@@ -1,0 +1,253 @@
+/**
+ * Publish flow, independent of the storage/database backend so the same rules
+ * run against Supabase in production and the in-memory backend in tests.
+ *
+ *  1. prepareUploads: validate file descriptors (type/size/duration), apply
+ *     the hourly upload quota, and hand back upload targets at server-chosen
+ *     paths inside the user's own folder.
+ *  2. The browser uploads straight to Storage (keeps 25 MB bodies off Vercel
+ *     functions, which cap request bodies at ~4.5 MB).
+ *  3. publishProject: re-validate metadata, then inspect each stored object
+ *     (real size, magic bytes, duration from headers) before inserting rows.
+ *     Uploaded files are removed again if anything fails.
+ */
+import { randomBytes } from "node:crypto";
+import type { AudioVariant } from "../types";
+import {
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_SECONDS,
+  MAX_IMAGE_BYTES,
+  storagePaths,
+  validateAudioFile,
+  validateImageFile,
+} from "../validation/audio";
+import { mimeMatches, probeAudio, sniffType, type RangeReader } from "../validation/audio-metadata";
+import {
+  DEFAULT_VARIANT_LABELS,
+  prepareUploadsSchema,
+  publishPayloadSchema,
+  type PublishMetadata,
+} from "../validation/publish";
+import { fieldErrors } from "../auth/schemas";
+import { slugify } from "../validation/project";
+
+export const ARTWORK_BUCKET = "project-artwork";
+export const AUDIO_BUCKET = "project-audio";
+
+export interface UploadTarget {
+  /** Which file in the request this target is for: "artwork" or an audio variant. */
+  slot: "artwork" | AudioVariant;
+  bucket: string;
+  path: string;
+  /** Supabase signed-upload token (Supabase backend). */
+  token?: string;
+  /** Same-origin PUT URL (local backend). */
+  uploadUrl?: string;
+}
+
+export interface StoredObject {
+  size: number;
+  contentType: string | null;
+}
+
+export interface PublishRow {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  production_notes: string;
+  daw: string | null;
+  category: string;
+  genres: string[];
+  bpm: number | null;
+  ai_disclosure: string;
+  cover_image_path: string;
+  external_links: { label: string; url: string }[];
+  audio: {
+    variant: AudioVariant;
+    label: string;
+    storage_path: string;
+    mime_type: string;
+    file_size_bytes: number;
+    duration_seconds: number;
+  }[];
+  credits: { credited_name: string; role_label: string; credited_username: string | null }[];
+}
+
+export type Result<T> = ({ ok: true } & T) | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+/** What a storage/database backend must provide. */
+export interface PublishBackend {
+  userId: string;
+  /** App-level limiter (first line of defence). */
+  checkRateLimit(): boolean;
+  /** Records uploads; the database rejects them past the hourly quota. */
+  logUploads(entries: { bucket: string; path: string }[]): Promise<Result<object>>;
+  createUploadTargets(entries: Omit<UploadTarget, "token" | "uploadUrl">[], contentTypes: string[]): Promise<UploadTarget[]>;
+  stat(bucket: string, path: string): Promise<StoredObject | null>;
+  reader(bucket: string, path: string): RangeReader;
+  remove(bucket: string, paths: string[]): Promise<void>;
+  slugTaken(slug: string): Promise<boolean>;
+  insertProject(row: PublishRow): Promise<Result<{ slug: string }>>;
+}
+
+// ---------------------------------------------------------------------------
+
+export async function prepareUploads(backend: PublishBackend, raw: unknown): Promise<Result<{ targets: UploadTarget[] }>> {
+  const parsed = prepareUploadsSchema.safeParse(raw);
+  if (!parsed.success) {
+    const fe = fieldErrors(parsed.error);
+    return { ok: false, error: Object.values(fe)[0] ?? "Check your files.", fieldErrors: fe };
+  }
+  const { projectId, artwork, audio } = parsed.data;
+
+  const art = validateImageFile(artwork);
+  if (!art.ok) return { ok: false, error: art.error, fieldErrors: { artwork: art.error } };
+  for (const a of audio) {
+    const v = validateAudioFile(a);
+    if (!v.ok) return { ok: false, error: v.error, fieldErrors: { [`audio.${a.variant}`]: v.error } };
+  }
+
+  if (!backend.checkRateLimit()) {
+    return { ok: false, error: "You've hit the hourly upload limit. Try again later." };
+  }
+
+  const uid = backend.userId;
+  const entries: Omit<UploadTarget, "token" | "uploadUrl">[] = [
+    { slot: "artwork", bucket: ARTWORK_BUCKET, path: storagePaths.artwork(uid, `${projectId}-${artwork.name}`) },
+    ...audio.map((a) => ({
+      slot: a.variant,
+      bucket: AUDIO_BUCKET,
+      path: storagePaths.projectAudio(uid, projectId, a.variant, a.name),
+    })),
+  ];
+
+  const logged = await backend.logUploads(entries);
+  if (!logged.ok) return logged;
+
+  const targets = await backend.createUploadTargets(entries, [artwork.type, ...audio.map((a) => a.type)]);
+  return { ok: true, targets };
+}
+
+// ---------------------------------------------------------------------------
+
+const AUDIO_MIME_BY_SNIFF: Record<string, string> = {
+  "audio/mpeg": "audio/mpeg",
+  "audio/wav": "audio/wav",
+  "audio/flac": "audio/flac",
+};
+
+export async function publishProject(backend: PublishBackend, raw: unknown): Promise<Result<{ slug: string }>> {
+  const parsed = publishPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    const fe = fieldErrors(parsed.error);
+    return { ok: false, error: Object.values(fe)[0] ?? "Check the form.", fieldErrors: fe };
+  }
+  const { projectId, metadata, artworkPath, audio } = parsed.data;
+  const uid = backend.userId;
+
+  const cleanup = async () => {
+    await backend.remove(ARTWORK_BUCKET, [artworkPath]).catch(() => {});
+    await backend.remove(AUDIO_BUCKET, audio.map((a) => a.path)).catch(() => {});
+  };
+  const fail = async (error: string, field?: string): Promise<Result<{ slug: string }>> => {
+    await cleanup();
+    return { ok: false, error, fieldErrors: field ? { [field]: error } : undefined };
+  };
+
+  // Paths must be the ones prepareUploads hands out: inside the caller's folder,
+  // tied to this project id. (RLS enforces the folder rule again on insert.)
+  if (!artworkPath.startsWith(`${uid}/${projectId}-`) || artworkPath.includes("..")) {
+    return { ok: false, error: "Artwork upload not found. Please try again.", fieldErrors: { artwork: "Upload not found" } };
+  }
+  for (const a of audio) {
+    if (!a.path.startsWith(`${uid}/${projectId}/${a.variant}-`) || a.path.includes("..")) {
+      return { ok: false, error: "Audio upload not found. Please try again." };
+    }
+  }
+
+  // Artwork: real size + magic bytes.
+  const artStat = await backend.stat(ARTWORK_BUCKET, artworkPath);
+  if (!artStat) return fail("Artwork upload not found. Please try again.", "artwork");
+  if (artStat.size > MAX_IMAGE_BYTES) return fail("Artwork must be 5 MB or smaller.", "artwork");
+  const artHead = await backend.reader(ARTWORK_BUCKET, artworkPath)(0, 64);
+  const artType = sniffType(artHead);
+  if (!artType || !artType.startsWith("image/")) return fail("Artwork must be JPEG, PNG, or WebP.", "artwork");
+
+  // Audio: real size, format from magic bytes, duration from headers.
+  const audioRows: PublishRow["audio"] = [];
+  for (const a of audio) {
+    const field = `audio.${a.variant}`;
+    const st = await backend.stat(AUDIO_BUCKET, a.path);
+    if (!st) return fail("Audio upload not found. Please try again.", field);
+    if (st.size <= 0) return fail("The audio file is empty.", field);
+    if (st.size > MAX_AUDIO_BYTES) return fail("Audio files must be 25 MB or smaller.", field);
+    const probe = await probeAudio(backend.reader(AUDIO_BUCKET, a.path), st.size);
+    const mime = probe.type ? AUDIO_MIME_BY_SNIFF[probe.type] : undefined;
+    if (!mime) return fail("That file isn't a valid MP3, WAV, or FLAC.", field);
+    if (st.contentType && !mimeMatches(probe.type, st.contentType)) {
+      return fail("File contents don't match its audio format.", field);
+    }
+    if (probe.durationSeconds === null || !Number.isFinite(probe.durationSeconds) || probe.durationSeconds <= 0) {
+      return fail("Couldn't read the audio duration. Try re-exporting the file.", field);
+    }
+    if (probe.durationSeconds > MAX_AUDIO_SECONDS + 0.5) return fail("Audio must be 10 minutes or shorter.", field);
+    audioRows.push({
+      variant: a.variant,
+      label: a.label || DEFAULT_VARIANT_LABELS[a.variant],
+      storage_path: a.path,
+      mime_type: mime,
+      file_size_bytes: st.size,
+      duration_seconds: Math.min(MAX_AUDIO_SECONDS, Math.max(1, Math.round(probe.durationSeconds))),
+    });
+  }
+
+  let slug = slugify(metadata.title);
+  if (await backend.slugTaken(slug)) slug = slugify(metadata.title, randomBytes(3).toString("hex"));
+
+  const result = await backend.insertProject(toRow(projectId, slug, metadata, artworkPath, audioRows));
+  if (!result.ok) {
+    await cleanup();
+    return result;
+  }
+  return result;
+}
+
+export function toRow(
+  id: string,
+  slug: string,
+  m: PublishMetadata,
+  coverPath: string,
+  audio: PublishRow["audio"],
+): PublishRow {
+  return {
+    id,
+    slug,
+    title: m.title,
+    description: m.description,
+    production_notes: m.productionNotes,
+    daw: m.daw,
+    category: m.category,
+    genres: m.genres,
+    bpm: m.bpm,
+    ai_disclosure: m.aiDisclosure,
+    cover_image_path: coverPath,
+    external_links: m.externalLinks,
+    audio,
+    credits: m.credits.map((c) => ({
+      credited_name: c.creditedName,
+      role_label: c.roleLabel,
+      credited_username: c.creditedUsername ?? null,
+    })),
+  };
+}
+
+/** Maps Postgres errors from publish_project to messages a creator can act on. */
+export function friendlyDbError(message: string | undefined, code?: string): string {
+  const m = message ?? "";
+  if (/Rate limit/i.test(m) || code === "P0001") return "You've hit the hourly publishing limit. Try again later.";
+  if (/projects_slug_key|duplicate key/i.test(m)) return "A project with that title already exists. Try a different title.";
+  if (/row-level security/i.test(m)) return "You can only publish to your own portfolio.";
+  if (/check constraint/i.test(m)) return "Some project details are out of range. Check the form and try again.";
+  return "Publishing failed. Please try again.";
+}

@@ -1,0 +1,42 @@
+/** Data export + account deletion for the in-memory backend (mirrors export_my_data / delete_my_account). */
+import { localStore } from "../local/store";
+
+export function exportLocalData(userId: string) {
+  const s = localStore();
+  const user = s.users.get(userId);
+  if (!user) return null;
+  const profile = s.profiles.get(userId);
+  const username = profile?.username;
+  const projects = [...s.projects.values()].filter((p) => p.creatorId === userId);
+  return {
+    format_version: 2,
+    exported_at: new Date().toISOString(),
+    account: { id: user.id, email: user.email, created_at: user.createdAt },
+    profile: profile ?? null,
+    projects,
+    credited_on: [...s.projects.values()].flatMap((p) =>
+      p.credits.filter((c) => username && c.creditedUsername === username).map((c) => ({ project_id: p.id, ...c })),
+    ),
+    challenge_submissions: [],
+    moderation_reports_filed: [],
+    uploads: s.uploadLog
+      .filter((e) => e.userId === userId)
+      .map((e) => ({ bucket: e.bucket, path: e.path, created_at: new Date(e.createdAt).toISOString() })),
+  };
+}
+
+export function deleteLocalAccount(userId: string): boolean {
+  const s = localStore();
+  if (!s.users.has(userId)) return false;
+  const username = s.profiles.get(userId)?.username;
+  for (const [id, p] of s.projects) if (p.creatorId === userId) s.projects.delete(id);
+  // Credits on other people's projects keep the name but lose the profile link.
+  for (const p of s.projects.values()) {
+    for (const c of p.credits) if (username && c.creditedUsername === username) c.creditedUsername = undefined;
+  }
+  for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);
+  for (let i = s.uploadLog.length - 1; i >= 0; i--) if (s.uploadLog[i]!.userId === userId) s.uploadLog.splice(i, 1);
+  s.profiles.delete(userId);
+  s.users.delete(userId);
+  return true;
+}

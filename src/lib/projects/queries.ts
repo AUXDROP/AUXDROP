@@ -1,17 +1,39 @@
 import "server-only";
-import type { AiDisclosure, AudioVariant, CreatorRole, ExploreProject, ProjectCategory } from "../types";
+import type {
+  AiDisclosure,
+  AudioVariant,
+  CreatorProfile,
+  CreatorRole,
+  ExploreProject,
+  ExternalLink,
+  ProjectCategory,
+  ProjectDetail,
+} from "../types";
 import type { ExploreParams } from "../validation/project";
 import { createSupabasePublicClient } from "../supabase/server";
-import { getSeedExploreProjects } from "../seed/to-explore";
+import { getBackendMode } from "../backend";
+import { publicStorageUrl } from "../storage-url";
 import { filterAndSortProjects } from "./explore";
+import { getLocalCreatorProfiles, getLocalProjectDetails, toExploreProject } from "./local-source";
 
-export type ProjectSource = "supabase" | "seed";
+export type ProjectSource = "supabase" | "seed" | "local";
 
 const PAGE_SIZE = 48;
 
+function localSource(): { projects: ProjectDetail[]; source: ProjectSource } {
+  const mode = getBackendMode();
+  return { projects: getLocalProjectDetails(mode === "local"), source: mode === "local" ? "local" : "seed" };
+}
+
+const PROJECT_COLUMNS = `id, slug, title, description, production_notes, daw, external_links, category, genres, bpm,
+  ai_disclosure, cover_image_path, created_at, plays_count,
+  creator:profiles!projects_creator_id_fkey ( id, username, display_name, roles ),
+  audio:audio_media ( id, variant, label, storage_path, mime_type, duration_seconds ),
+  credits:project_credits ( credited_name, role_label, sort_order, profile:profiles ( username ) )`;
+
 /**
- * Explore feed. Reads Supabase when configured, otherwise local seed data.
- * Falls back to seed data (and logs) if the database query fails, so a
+ * Explore feed. Reads Supabase when configured, otherwise seed (+ local demo)
+ * data. Falls back to seed data (and logs) if the database query fails, so a
  * misconfigured preview never renders a blank page.
  */
 export async function getExploreProjects(
@@ -19,19 +41,11 @@ export async function getExploreProjects(
 ): Promise<{ projects: ExploreProject[]; source: ProjectSource }> {
   const supabase = await createSupabasePublicClient();
   if (!supabase) {
-    return { projects: filterAndSortProjects(getSeedExploreProjects(), params), source: "seed" };
+    const { projects, source } = localSource();
+    return { projects: filterAndSortProjects(projects.map(toExploreProject), params), source };
   }
 
-  let query = supabase
-    .from("projects")
-    .select(
-      `id, slug, title, description, category, genres, bpm, ai_disclosure, cover_image_path, created_at, plays_count,
-       creator:profiles!projects_creator_id_fkey ( id, username, display_name, roles ),
-       audio:audio_media ( id, variant, label, storage_path, mime_type, duration_seconds ),
-       credits:project_credits ( credited_name, role_label, sort_order, profile:profiles ( username ) )`,
-    )
-    .eq("is_published", true)
-    .limit(PAGE_SIZE);
+  let query = supabase.from("projects").select(PROJECT_COLUMNS).eq("is_published", true).limit(PAGE_SIZE);
 
   if (params.category) query = query.eq("category", params.category);
   if (params.q) {
@@ -47,10 +61,78 @@ export async function getExploreProjects(
   const { data, error } = await query;
   if (error || !data) {
     console.error("[explore] Supabase query failed, serving seed data:", error?.message);
-    return { projects: filterAndSortProjects(getSeedExploreProjects(), params), source: "seed" };
+    const seed = getLocalProjectDetails(false).map(toExploreProject);
+    return { projects: filterAndSortProjects(seed, params), source: "seed" };
   }
 
-  return { projects: (data as unknown as ProjectRow[]).map(toExploreProject), source: "supabase" };
+  return { projects: (data as unknown as ProjectRow[]).map((r) => toExploreProject(toProjectDetail(r))), source: "supabase" };
+}
+
+/** One published project by slug (null when missing or unpublished). */
+export async function getProjectBySlug(slug: string): Promise<ProjectDetail | null> {
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) return localSource().projects.find((p) => p.slug === slug) ?? null;
+
+  const { data, error } = await supabase
+    .from("projects")
+    .select(PROJECT_COLUMNS)
+    .eq("slug", slug)
+    .eq("is_published", true)
+    .maybeSingle();
+  if (error) {
+    console.error("[project] Supabase query failed:", error.message);
+    return getLocalProjectDetails(false).find((p) => p.slug === slug) ?? null;
+  }
+  return data ? toProjectDetail(data as unknown as ProjectRow) : null;
+}
+
+/** A creator's profile and their published projects, newest first. */
+export async function getCreatorPortfolio(
+  username: string,
+): Promise<{ profile: CreatorProfile; projects: ExploreProject[] } | null> {
+  const handle = username.toLowerCase();
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    const mode = getBackendMode();
+    const profile = getLocalCreatorProfiles(mode === "local").find((c) => c.username === handle);
+    if (!profile) return null;
+    const projects = localSource()
+      .projects.filter((p) => p.creator.id === profile.id)
+      .map(toExploreProject)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return { profile, projects };
+  }
+
+  const { data: p, error } = await supabase
+    .from("profiles")
+    .select("id, username, display_name, bio, location, avatar_url, roles, external_links")
+    .eq("username", handle)
+    .maybeSingle();
+  if (error || !p) {
+    if (error) console.error("[profile] Supabase query failed:", error.message);
+    return null;
+  }
+  const profile: CreatorProfile = {
+    id: p.id,
+    username: p.username,
+    displayName: p.display_name,
+    bio: p.bio ?? "",
+    location: p.location,
+    avatarUrl: p.avatar_url,
+    roles: p.roles as CreatorRole[],
+    externalLinks: (p.external_links ?? []) as ExternalLink[],
+  };
+  const { data: rows } = await supabase
+    .from("projects")
+    .select(PROJECT_COLUMNS)
+    .eq("creator_id", profile.id)
+    .eq("is_published", true)
+    .order("created_at", { ascending: false })
+    .limit(PAGE_SIZE);
+  return {
+    profile,
+    projects: ((rows ?? []) as unknown as ProjectRow[]).map((r) => toExploreProject(toProjectDetail(r))),
+  };
 }
 
 interface ProjectRow {
@@ -58,6 +140,9 @@ interface ProjectRow {
   slug: string;
   title: string;
   description: string;
+  production_notes: string;
+  daw: string | null;
+  external_links: ExternalLink[] | null;
   category: ProjectCategory;
   genres: string[];
   bpm: number | null;
@@ -70,14 +155,7 @@ interface ProjectRow {
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
 
-/** Paths starting with "/" are app-served (seed); anything else is a Storage object key. */
-export function publicStorageUrl(bucket: string, path: string): string {
-  if (path.startsWith("/") || /^https?:\/\//.test(path)) return path;
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  return `${base}/storage/v1/object/public/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function toExploreProject(r: ProjectRow): ExploreProject {
+function toProjectDetail(r: ProjectRow): ProjectDetail {
   return {
     id: r.id,
     slug: r.slug,
@@ -102,5 +180,10 @@ function toExploreProject(r: ProjectRow): ExploreProject {
     credits: [...r.credits]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((c) => ({ creditedName: c.credited_name, roleLabel: c.role_label, creditedUsername: c.profile?.username })),
+    productionNotes: r.production_notes ?? "",
+    daw: r.daw,
+    externalLinks: r.external_links ?? [],
   };
 }
+
+export { publicStorageUrl };

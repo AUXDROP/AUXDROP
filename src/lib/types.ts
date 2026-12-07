@@ -100,3 +100,34 @@ export interface PlayableTrack {
   coverImageUrl: string;
   sources: AudioSource[];
 }
+
+export interface ExternalLink {
+  label: string;
+  url: string;
+}
+
+/** Everything the project detail page shows. */
+export interface ProjectDetail extends ExploreProject {
+  productionNotes: string;
+  daw: string | null;
+  externalLinks: ExternalLink[];
+}
+
+export interface CreatorProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  location: string | null;
+  avatarUrl: string | null;
+  roles: CreatorRole[];
+  externalLinks: ExternalLink[];
+}
+
+/** The signed-in user as the app sees them (from Supabase Auth or the local demo backend). */
+export interface SessionUser {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+}

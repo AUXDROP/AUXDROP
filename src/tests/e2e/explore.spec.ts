@@ -6,12 +6,16 @@ const audioState = (page: Page) =>
     return { src: a.getAttribute("src"), paused: a.paused, time: a.currentTime, count: document.querySelectorAll("audio").length };
   });
 
+// Other specs publish projects into the shared local demo server, so count
+// only the built-in seed projects where an exact total matters.
+const seedCards = (page: Page) => page.locator('[data-testid="project-card"][data-project-id^="00000000-0000-4000-b000"]');
+
 test.describe("Explore", () => {
   test("opens straight into the filter strip and project grid (no hero wall)", async ({ page }) => {
     await page.goto("/");
     const filters = page.getByRole("navigation", { name: "Explore filters" });
     await expect(filters).toBeVisible();
-    await expect(page.getByTestId("project-card")).toHaveCount(10);
+    await expect(seedCards(page)).toHaveCount(10);
 
     // First row of cards is above the fold.
     const firstCard = await page.getByTestId("project-card").first().boundingBox();
@@ -92,7 +96,7 @@ test.describe("Explore", () => {
 
     // Clicking the active channel clears it.
     await page.getByTestId("filter-category-sound_design").click();
-    await expect(page.getByTestId("project-card")).toHaveCount(10);
+    await expect(seedCards(page)).toHaveCount(10);
   });
 
   test("search narrows results and shows an empty state", async ({ page, isMobile }) => {
@@ -107,7 +111,7 @@ test.describe("Explore", () => {
     await page.goto("/?q=nothing-matches-this");
     await expect(page.getByTestId("empty-state")).toBeVisible();
     await page.getByRole("link", { name: "Clear filters" }).click();
-    await expect(page.getByTestId("project-card")).toHaveCount(10);
+    await expect(seedCards(page)).toHaveCount(10);
   });
 
   test("/explore is an alias of the home feed", async ({ page }) => {

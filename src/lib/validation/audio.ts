@@ -104,3 +104,32 @@ export function formatDuration(totalSeconds: number): string {
   const sec = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
+
+/**
+ * Browsers disagree on audio MIME types (audio/mp3, audio/x-flac, audio/vnd.wave,
+ * or "" on some Windows setups). Map known extensions + aliases to the
+ * canonical types the buckets accept. The server re-checks magic bytes anyway.
+ */
+const AUDIO_TYPE_ALIASES: Record<string, string> = {
+  "audio/mp3": "audio/mpeg",
+  "audio/mpeg3": "audio/mpeg",
+  "audio/x-mpeg": "audio/mpeg",
+  "audio/x-mp3": "audio/mpeg",
+  "audio/vnd.wave": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/x-flac": "audio/flac",
+};
+const CANONICAL_BY_EXT: Record<string, string> = { mp3: "audio/mpeg", wav: "audio/wav", flac: "audio/flac" };
+
+export function normalizeAudioType(name: string, type: string): string {
+  const t = (type || "").toLowerCase();
+  if ((AUDIO_MIME_TYPES as readonly string[]).includes(t)) return t;
+  if (AUDIO_TYPE_ALIASES[t]) return AUDIO_TYPE_ALIASES[t]!;
+  if (!t || t === "application/octet-stream") return CANONICAL_BY_EXT[extensionOf(name)] ?? t;
+  return t;
+}
+
+export function normalizeImageType(type: string): string {
+  const t = (type || "").toLowerCase();
+  return t === "image/jpg" || t === "image/pjpeg" ? "image/jpeg" : t;
+}
