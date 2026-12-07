@@ -1,0 +1,37 @@
+import type { ExploreProject } from "../types";
+import { SEED_CREATORS, SEED_PROJECTS } from "./data";
+
+/** Seed data shaped exactly like what the Supabase query returns. */
+export function getSeedExploreProjects(): ExploreProject[] {
+  const creators = new Map(SEED_CREATORS.map((c) => [c.id, c]));
+  return SEED_PROJECTS.map((p) => {
+    const c = creators.get(p.creatorId)!;
+    return {
+      id: p.id,
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      category: p.category,
+      genres: p.genres,
+      bpm: p.bpm,
+      aiDisclosure: p.aiDisclosure,
+      coverImageUrl: `/seed/art/${p.slug}.svg`,
+      createdAt: p.createdAt,
+      playsCount: p.playsCount,
+      creator: { id: c.id, username: c.username, displayName: c.displayName, roles: c.roles },
+      audio: p.audio.map((a) => ({
+        id: `${p.id}:${a.variant}`,
+        variant: a.variant,
+        label: a.label,
+        url: `/seed/audio/${p.slug}-${a.variant}.mp3`,
+        mimeType: "audio/mpeg",
+        durationSeconds: a.durationSeconds,
+      })),
+      credits: p.credits.map((cr) => ({
+        creditedName: cr.name,
+        roleLabel: cr.role,
+        creditedUsername: cr.creatorId ? creators.get(cr.creatorId)?.username : undefined,
+      })),
+    };
+  });
+}

@@ -1,0 +1,49 @@
+/**
+ * Fixed-window rate limiter.
+ *
+ * The in-memory store is per server instance, which is fine for local dev and
+ * as a first line of defense on Vercel. The authoritative limits for writes
+ * live in Postgres (enforce_hourly_limit triggers in the migration), so a
+ * cold start or a second instance cannot be used to bypass them.
+ */
+
+export interface RateLimitRule {
+  limit: number;
+  windowMs: number;
+}
+
+export const RATE_LIMITS = {
+  upload: { limit: 10, windowMs: 60 * 60 * 1000 },
+  submission: { limit: 10, windowMs: 60 * 60 * 1000 },
+  report: { limit: 20, windowMs: 60 * 60 * 1000 },
+  auth: { limit: 10, windowMs: 10 * 60 * 1000 },
+} satisfies Record<string, RateLimitRule>;
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetAt: number;
+}
+
+export function createRateLimiter(rule: RateLimitRule, now: () => number = Date.now) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  return {
+    check(key: string): RateLimitResult {
+      const t = now();
+      let b = buckets.get(key);
+      if (!b || t >= b.resetAt) {
+        b = { count: 0, resetAt: t + rule.windowMs };
+        buckets.set(key, b);
+      }
+      if (b.count >= rule.limit) {
+        return { allowed: false, remaining: 0, resetAt: b.resetAt };
+      }
+      b.count += 1;
+      return { allowed: true, remaining: rule.limit - b.count, resetAt: b.resetAt };
+    },
+    reset() {
+      buckets.clear();
+    },
+  };
+}
