@@ -123,12 +123,13 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
 ### B. Vercel project
 1. https://vercel.com/new → Import `AUXDROP/AUXDROP` from GitHub. Framework preset: Next.js (auto-detected). Leave build/output settings at defaults; Node 22.
 2. Project → Settings → **Environment Variables**:
-   | Key | Production | Preview | Development |
+   | Key (either name works) | Production | Preview | Development |
    |---|---|---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | ✓ | ✓ | ✓ |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✓ | ✓ | ✓ |
-   | `SUPABASE_SECRET_KEY` (mark **Sensitive**; required for publishing + account deletion) | ✓ | ✓ | — |
-   | `NEXT_PUBLIC_SITE_URL` | `https://auxdrop.com` | (leave unset) | `http://localhost:3000` |
+   | `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_URL` | ✓ | ✓ | ✓ |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`) | ✓ | ✓ | ✓ |
+   | `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` (mark **Sensitive**; required for publishing + account deletion) | ✓ | ✓ | — |
+   | `NEXT_PUBLIC_SITE_URL` or `SITE_URL` | `https://auxdrop.com` | (leave unset) | `http://localhost:3000` |
+   The unprefixed public names are copied onto `NEXT_PUBLIC_*` by `next.config.ts` at build time, so the browser still gets the URL and anon key. The service-role/secret key is never copied, and must never be given a `NEXT_PUBLIC_` name. `RESEND_API_KEY` is unused so far (email goes through Supabase Auth SMTP).
    Alternatively, install the Supabase integration from the Vercel Marketplace to sync these automatically, then confirm the names match the table.
 3. Deploy: the import triggers the first deployment; later, every push to `main` deploys Production and every PR gets a Preview URL. `NEXT_PUBLIC_*` values are inlined at build time, so **redeploy after changing them** (Deployments → ⋯ → Redeploy).
 4. Domain: Settings → Domains → add `auxdrop.com` (and `www.auxdrop.com` → redirect), then update the Supabase Site URL.

@@ -30,3 +30,34 @@ describe("getSiteUrl", () => {
     expect(getSiteUrl(env({}))).toBe("http://localhost:3000");
   });
 });
+
+describe("Supabase env names", () => {
+  it("accepts the unprefixed Vercel names (SUPABASE_URL + SUPABASE_ANON_KEY)", async () => {
+    const { getSupabasePublicConfig } = await import("@/lib/env");
+    const { getBackendMode, hasSupabaseSecretKey } = await import("@/lib/backend");
+    const vars = env({
+      NODE_ENV: "production",
+      SUPABASE_URL: "https://ref.supabase.co",
+      SUPABASE_ANON_KEY: "anon",
+      SUPABASE_SERVICE_ROLE_KEY: "service",
+    });
+    expect(getSupabasePublicConfig(vars)).toEqual({ url: "https://ref.supabase.co", key: "anon" });
+    expect(getBackendMode(vars)).toBe("supabase");
+    expect(hasSupabaseSecretKey(vars)).toBe(true);
+  });
+
+  it("prefers NEXT_PUBLIC_ names and the publishable key", async () => {
+    const { getSupabasePublicConfig } = await import("@/lib/env");
+    const vars = env({
+      NEXT_PUBLIC_SUPABASE_URL: "https://a.supabase.co",
+      SUPABASE_URL: "https://b.supabase.co",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x",
+      SUPABASE_ANON_KEY: "anon",
+    });
+    expect(getSupabasePublicConfig(vars)).toEqual({ url: "https://a.supabase.co", key: "sb_publishable_x" });
+  });
+
+  it("reads SITE_URL when NEXT_PUBLIC_SITE_URL is unset", () => {
+    expect(getSiteUrl(env({ SITE_URL: "auxdrop.com" }))).toBe("https://auxdrop.com");
+  });
+});
