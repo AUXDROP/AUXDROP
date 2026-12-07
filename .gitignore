@@ -155,3 +155,20 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# --- AUXDROP ---
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env*.local
+.vercel
+/test-results
+/playwright-report
+/playwright/.cache
+supabase/.temp
+supabase/.branches
+.DS_Store
