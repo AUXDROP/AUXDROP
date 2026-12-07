@@ -7,6 +7,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { CATEGORY_LABELS, PROJECT_CATEGORIES, ROLE_LABELS, type ProjectCategory } from "@/lib/types";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { CopyLinkButton } from "@/components/profile/CopyLinkButton";
+import { Avatar } from "@/components/profile/Avatar";
+import { EntryCard } from "@/components/challenges/EntryCard";
+import { getEntriesByCreator } from "@/lib/challenges/queries";
+import { skipOptimizer } from "@/components/projects/ProjectCard";
+import Image from "next/image";
 
 type Params = Promise<{ username: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -22,6 +27,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
   const [data, viewer, sp] = await Promise.all([getCreatorPortfolio(username), getCurrentUser(), searchParams]);
   if (!data) notFound();
   const { profile, projects } = data;
+  const entries = await getEntriesByCreator(profile.id);
   const isOwner = viewer?.id === profile.id;
 
   const used = PROJECT_CATEGORIES.filter((c) => projects.some((p) => p.category === c));
@@ -30,16 +36,19 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
 
   return (
     <main className="mx-auto max-w-[1600px] px-4 pb-32 pt-6 sm:px-6" data-testid="creator-profile">
+      {profile.bannerUrl && (
+        <div className="relative -mx-4 mb-4 h-32 overflow-hidden sm:mx-0 sm:h-44 sm:rounded-lg" data-testid="profile-banner">
+          <Image src={profile.bannerUrl} alt="" fill sizes="100vw" priority className="object-cover" unoptimized={skipOptimizer(profile.bannerUrl)} />
+        </div>
+      )}
       <header className="flex flex-col gap-5 border-b border-ax-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-center gap-4">
-          <div className="font-display grid h-20 w-20 shrink-0 place-items-center rounded-full border border-ax-border bg-gradient-to-br from-ax-electric to-ax-signal text-3xl font-bold uppercase">
-            {profile.displayName.slice(0, 1)}
-          </div>
+          <Avatar url={profile.avatarUrl} name={profile.displayName} size={80} />
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold tracking-tight">{profile.displayName}</h1>
             <p className="text-sm text-ax-silver">
               @{profile.username}
-              {profile.location && <> · {profile.location}</>}
+              {profile.location && <span data-testid="profile-location"> · {profile.location}</span>}
             </p>
             {profile.roles.length > 0 && (
               <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Roles">
@@ -54,6 +63,9 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           <CopyLinkButton path={`/u/${profile.username}`} />
           {isOwner && (
             <>
+              <Link href="/account/profile" data-testid="edit-profile" className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
+                Edit profile
+              </Link>
               <Link href="/account" className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
                 Account
               </Link>
@@ -67,7 +79,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
 
       {(profile.bio || profile.externalLinks.length > 0) && (
         <div className="flex flex-col gap-3 py-5">
-          {profile.bio && <p className="max-w-2xl text-sm leading-relaxed text-ax-silver">{profile.bio}</p>}
+          {profile.bio && <p className="max-w-2xl text-sm leading-relaxed text-ax-silver" data-testid="profile-bio">{profile.bio}</p>}
           {profile.externalLinks.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {profile.externalLinks.map((l) => (
@@ -121,6 +133,16 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           </div>
         )}
       </section>
+      {entries.length > 0 && (
+        <section aria-labelledby="entries-h" className="mt-10 flex flex-col gap-4" data-testid="profile-entries">
+          <h2 id="entries-h" className="font-display text-lg font-semibold">
+            Challenge entries <span className="tabular text-ax-muted">{entries.length}</span>
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {entries.map((e) => <EntryCard key={e.id} entry={e} coverUrl={null} showChallenge />)}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

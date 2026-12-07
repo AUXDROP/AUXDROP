@@ -17,7 +17,7 @@ export function exportLocalData(userId: string) {
     credited_on: [...s.projects.values()].flatMap((p) =>
       p.credits.filter((c) => username && c.creditedUsername === username).map((c) => ({ project_id: p.id, ...c })),
     ),
-    challenge_submissions: [],
+    challenge_submissions: [...s.submissions.values()].filter((x) => x.creatorId === userId),
     moderation_reports_filed: [],
     uploads: s.uploadLog
       .filter((e) => e.userId === userId)
@@ -34,6 +34,7 @@ export function deleteLocalAccount(userId: string): boolean {
   for (const p of s.projects.values()) {
     for (const c of p.credits) if (username && c.creditedUsername === username) c.creditedUsername = undefined;
   }
+  for (const [id, x] of s.submissions) if (x.creatorId === userId) s.submissions.delete(id);
   for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);
   for (let i = s.uploadLog.length - 1; i >= 0; i--) if (s.uploadLog[i]!.userId === userId) s.uploadLog.splice(i, 1);
   s.profiles.delete(userId);

@@ -120,9 +120,54 @@ export interface CreatorProfile {
   bio: string;
   location: string | null;
   avatarUrl: string | null;
+  bannerUrl: string | null;
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
 }
+
+/** A row in the /creators directory. */
+export interface CreatorDirectoryEntry extends CreatorProfile {
+  projectCount: number;
+  /** Profile creation time (for the "Newest" sort). */
+  createdAt: string;
+  recentCoverUrls: string[];
+}
+
+export type ChallengeStatus = "upcoming" | "open" | "closed";
+
+export interface Challenge {
+  id: string;
+  slug: string;
+  title: string;
+  prompt: string;
+  rules: string;
+  category: ProjectCategory;
+  coverImageUrl: string | null;
+  startsAt: string;
+  endsAt: string;
+  allowPortfolioPromotion: boolean;
+  entryCount: number;
+}
+
+export interface ChallengeEntry {
+  id: string;
+  challengeId: string;
+  title: string;
+  notes: string;
+  aiDisclosure: AiDisclosure;
+  createdAt: string;
+  creator: CreatorSummary & { avatarUrl: string | null };
+  audio: AudioSource;
+  /** Slug of the portfolio project made from this entry, if any. */
+  promotedProjectSlug: string | null;
+  /** Present when listing a creator's entries across challenges. */
+  challenge?: { slug: string; title: string };
+}
+
+/** One result row on /search. */
+export type SearchHit =
+  | { kind: "project"; score: number; project: ExploreProject }
+  | { kind: "creator"; score: number; creator: CreatorProfile };
 
 /** The signed-in user as the app sees them (from Supabase Auth or the local demo backend). */
 export interface SessionUser {

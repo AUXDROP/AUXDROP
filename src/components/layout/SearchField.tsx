@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-/** Search box that updates Explore's ?q= while keeping sort/category. */
+/** Global search box: fuzzy search across projects and creators on /search. */
 export function SearchField({ id }: { id: string }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -15,14 +15,11 @@ export function SearchField({ id }: { id: string }) {
   return (
     <form
       role="search"
+      action="/search"
       onSubmit={(e) => {
         e.preventDefault();
-        const next = new URLSearchParams(params.toString());
         const q = value.trim();
-        if (q) next.set("q", q);
-        else next.delete("q");
-        const qs = next.toString();
-        router.push(qs ? `/?${qs}` : "/");
+        router.push(q ? `/search?${new URLSearchParams({ q })}` : "/search");
       }}
     >
       <label htmlFor={id} className="sr-only">
@@ -36,6 +33,7 @@ export function SearchField({ id }: { id: string }) {
         onChange={(e) => setValue(e.target.value)}
         placeholder="Search projects, creators, genres"
         maxLength={80}
+        autoComplete="off"
         className="h-9 w-full rounded-md border border-ax-border bg-ax-dark px-3 text-sm text-ax-white placeholder:text-ax-muted focus:border-ax-silver focus:outline-none"
       />
     </form>

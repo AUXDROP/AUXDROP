@@ -2,17 +2,20 @@
  * In-memory PublishBackend (BackendMode "local"). Mirrors the database rules:
  * own-folder paths, 40 uploads/hour, 10 projects/hour, unique slugs.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { localStore, localBytesUsed, LOCAL_STORAGE_BUDGET_BYTES, objectKey } from "../local/store";
 import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
 import { limiter } from "../rate-limit";
 import { bufferReader } from "../validation/audio-metadata";
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES } from "../validation/audio";
 import { ARTWORK_BUCKET, type PublishBackend } from "./service";
+import { seedChallengeRows } from "../challenges/local-source";
+import { challengeStatus } from "../challenges/status";
 
 const HOUR = 60 * 60 * 1000;
 export const LOCAL_UPLOADS_PER_HOUR = 40;
 export const LOCAL_PROJECTS_PER_HOUR = 10;
+export const LOCAL_ENTRIES_PER_HOUR = 10;
 
 function tokenPayload(bucket: string, path: string, uid: string, exp: number, maxBytes: number) {
   return `${bucket}|${path}|${uid}|${exp}|${maxBytes}`;
@@ -137,6 +140,105 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
         })),
       });
       return { ok: true, slug: row.slug };
+    },
+
+    // ---- Slice 3 (mirrors the challenge_submissions / promote / profile rules in migration 3)
+    checkSubmissionRateLimit: () => limiter("submission").check(`submission:${userId}`).allowed,
+    async getChallenge(challengeId) {
+      const c = seedChallengeRows().find((x) => x.id === challengeId);
+      return c ? { id: c.id, startsAt: c.startsAt, endsAt: c.endsAt, allowPortfolioPromotion: c.allowPortfolioPromotion } : null;
+    },
+    async findOwnSubmission(by) {
+      const sub = [...s.submissions.values()].find(
+        (x) => x.creatorId === userId && ("id" in by ? x.id === by.id : x.challengeId === by.challengeId),
+      );
+      return sub
+        ? { id: sub.id, challengeId: sub.challengeId, audioStoragePath: sub.audioStoragePath, promotedProjectId: sub.promotedProjectId }
+        : null;
+    },
+    async insertSubmission(row) {
+      const ch = await this.getChallenge(row.challenge_id);
+      if (!ch || challengeStatus(ch) !== "open") return { ok: false, error: "This challenge isn't open for entries." };
+      if (!row.audio_storage_path.startsWith(`${row.challenge_id}/${userId}/`)) {
+        return { ok: false, error: "This challenge isn't open for entries." };
+      }
+      if (await this.findOwnSubmission({ challengeId: row.challenge_id })) {
+        return { ok: false, error: "You've already entered this challenge (one entry per creator)." };
+      }
+      const since = Date.now() - HOUR;
+      const recent = [...s.submissions.values()].filter((x) => x.creatorId === userId && Date.parse(x.createdAt) > since).length;
+      if (recent >= LOCAL_ENTRIES_PER_HOUR) return { ok: false, error: "You've hit the hourly entry limit. Try again later." };
+      const id = randomUUID();
+      s.submissions.set(id, {
+        id,
+        challengeId: row.challenge_id,
+        creatorId: userId,
+        title: row.title,
+        notes: row.notes,
+        aiDisclosure: row.ai_disclosure as never,
+        audioStoragePath: row.audio_storage_path,
+        mimeType: row.mime_type,
+        fileSizeBytes: row.file_size_bytes,
+        durationSeconds: row.duration_seconds,
+        audioLabel: row.audio_label,
+        promotedProjectId: null,
+        createdAt: new Date().toISOString(),
+      });
+      return { ok: true, id };
+    },
+    async withdrawSubmission(id) {
+      const sub = s.submissions.get(id);
+      const ch = sub ? await this.getChallenge(sub.challengeId) : null;
+      if (!sub || sub.creatorId !== userId || sub.promotedProjectId || !ch || challengeStatus(ch) !== "open") {
+        return { ok: false, error: "This entry can't be withdrawn." };
+      }
+      s.submissions.delete(id);
+      return { ok: true, path: sub.audioStoragePath };
+    },
+    async promoteSubmission(row) {
+      const sub = s.submissions.get(row.submission_id);
+      if (!sub || sub.creatorId !== userId) return { ok: false, error: "Entry not found." };
+      if (sub.promotedProjectId) return { ok: false, error: "This entry is already in your portfolio." };
+      const ch = await this.getChallenge(sub.challengeId);
+      if (!ch?.allowPortfolioPromotion) return { ok: false, error: "Entries from this challenge can't be added to portfolios." };
+      const res = await this.insertProject({
+        ...row,
+        ai_disclosure: sub.aiDisclosure,
+        audio: [],
+      });
+      if (!res.ok) return res;
+      const p = s.projects.get(row.id)!;
+      p.sourceSubmissionId = sub.id;
+      p.audio = [
+        {
+          id: `${row.id}:primary`,
+          bucket: "challenge-audio",
+          variant: "primary",
+          label: sub.audioLabel ?? "Challenge Entry",
+          storagePath: sub.audioStoragePath,
+          mimeType: sub.mimeType,
+          fileSizeBytes: sub.fileSizeBytes,
+          durationSeconds: sub.durationSeconds,
+        },
+      ];
+      sub.promotedProjectId = row.id;
+      return res;
+    },
+    async updateProfile(row) {
+      const prof = s.profiles.get(userId);
+      if (!prof) return { ok: false, error: "Profile not found." };
+      for (const path of [row.avatar_url, row.banner_url]) {
+        if (path && !path.startsWith(`${userId}/`)) return { ok: false, error: "Images must be in your own folder." };
+      }
+      const previous = { avatar: prof.avatarPath ?? null, banner: prof.bannerPath ?? null };
+      prof.displayName = row.display_name;
+      prof.bio = row.bio;
+      prof.location = row.location;
+      prof.roles = row.roles as never;
+      prof.externalLinks = row.external_links;
+      if (row.avatar_url !== undefined) prof.avatarPath = row.avatar_url;
+      if (row.banner_url !== undefined) prof.bannerPath = row.banner_url;
+      return { ok: true, previous };
     },
   };
 }

@@ -28,7 +28,7 @@ function localSource(): { projects: ProjectDetail[]; source: ProjectSource } {
 const PROJECT_COLUMNS = `id, slug, title, description, production_notes, daw, external_links, category, genres, bpm,
   ai_disclosure, cover_image_path, created_at, plays_count,
   creator:profiles!projects_creator_id_fkey ( id, username, display_name, roles ),
-  audio:audio_media ( id, variant, label, storage_path, mime_type, duration_seconds ),
+  audio:audio_media ( id, variant, label, storage_path, bucket, mime_type, duration_seconds ),
   credits:project_credits ( credited_name, role_label, sort_order, profile:profiles ( username ) )`;
 
 /**
@@ -105,7 +105,7 @@ export async function getCreatorPortfolio(
 
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, bio, location, avatar_url, roles, external_links")
+    .select("id, username, display_name, bio, location, avatar_url, banner_url, roles, external_links")
     .eq("username", handle)
     .maybeSingle();
   if (error) {
@@ -121,7 +121,8 @@ export async function getCreatorPortfolio(
     displayName: p.display_name,
     bio: p.bio ?? "",
     location: p.location,
-    avatarUrl: p.avatar_url,
+    avatarUrl: profileImageUrl(p.avatar_url),
+    bannerUrl: profileImageUrl(p.banner_url),
     roles: p.roles as CreatorRole[],
     externalLinks: (p.external_links ?? []) as ExternalLink[],
   };
@@ -148,6 +149,28 @@ function seedPortfolio(handle: string): { profile: CreatorProfile; projects: Exp
   return { profile, projects };
 }
 
+/** Avatar/banner paths live in project-artwork (or /seed/...); null stays null. */
+export function profileImageUrl(path: string | null | undefined): string | null {
+  return path ? publicStorageUrl("project-artwork", path) : null;
+}
+
+/** Published projects by id, in the order given (used by search). */
+export async function getProjectsByIds(ids: string[]): Promise<ExploreProject[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    const byId = new Map(localSource().projects.map((p) => [p.id, p]));
+    return ids.map((id) => byId.get(id)).filter((p): p is ProjectDetail => !!p).map(toExploreProject);
+  }
+  const { data, error } = await supabase.from("projects").select(PROJECT_COLUMNS).in("id", ids).eq("is_published", true);
+  if (error || !data) {
+    if (error) console.error("[search] project lookup failed:", error.message);
+    return [];
+  }
+  const byId = new Map((data as unknown as ProjectRow[]).map((r) => [r.id, toExploreProject(toProjectDetail(r))]));
+  return ids.map((id) => byId.get(id)).filter((p): p is ExploreProject => !!p);
+}
+
 interface ProjectRow {
   id: string;
   slug: string;
@@ -164,7 +187,7 @@ interface ProjectRow {
   created_at: string;
   plays_count: number;
   creator: { id: string; username: string; display_name: string; roles: CreatorRole[] };
-  audio: { id: string; variant: AudioVariant; label: string; storage_path: string; mime_type: string; duration_seconds: number }[];
+  audio: { id: string; variant: AudioVariant; label: string; storage_path: string; bucket?: string | null; mime_type: string; duration_seconds: number }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
 
@@ -186,7 +209,7 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
       id: a.id,
       variant: a.variant,
       label: a.label,
-      url: publicStorageUrl("project-audio", a.storage_path),
+      url: publicStorageUrl(a.bucket ?? "project-audio", a.storage_path),
       mimeType: a.mime_type,
       durationSeconds: a.duration_seconds,
     })),
