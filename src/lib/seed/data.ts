@@ -165,3 +165,83 @@ export const SEED_PROJECTS: SeedProject[] = [
     credits: [{ name: "Arc Score", role: "Composer", creatorId: SEED_CREATORS[3]!.id }],
   },
 ];
+
+// ---------------------------------------------------------------------------
+// Challenges (managed with SQL: supabase/seed.sql or the SQL Editor; no admin UI yet)
+// Windows are relative to "now" so the demo always has open, upcoming, and
+// closed challenges. seed.sql uses the same offsets with now() + interval.
+// ---------------------------------------------------------------------------
+
+export interface SeedChallenge {
+  id: string;
+  slug: string;
+  title: string;
+  prompt: string;
+  rules: string;
+  category: ProjectCategory;
+  /** Days from now (negative = past). */
+  startsInDays: number;
+  endsInDays: number;
+  palette: [string, string];
+  allowPortfolioPromotion: boolean;
+}
+
+export interface SeedChallengeEntry {
+  id: string;
+  challengeId: string;
+  creatorId: string;
+  title: string;
+  notes: string;
+  aiDisclosure: AiDisclosure;
+  tone: SeedAudio["tone"];
+  bpm: number;
+  durationSeconds: number;
+  /** Hours after the challenge opened. */
+  enteredAfterHours: number;
+}
+
+const CH = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const EN = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`;
+
+const RULES =
+  "Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.";
+
+export const SEED_CHALLENGES: SeedChallenge[] = [
+  {
+    id: CH(1), slug: "flip-the-rhodes", title: "Flip the Rhodes",
+    prompt: "Build a beat around a single Rhodes chord progression. Chop it, pitch it, resample it: the keys should still be recognisable.",
+    rules: RULES, category: "beat_production", startsInDays: -3, endsInDays: 11,
+    palette: ["#FF3B30", "#7C3AED"], allowPortfolioPromotion: true,
+  },
+  {
+    id: CH(2), slug: "one-minute-foley", title: "One-Minute Foley",
+    prompt: "Design a 60-second soundscape using only sounds you recorded around your home.",
+    rules: RULES, category: "sound_design", startsInDays: -1, endsInDays: 4,
+    palette: ["#3B82F6", "#18181B"], allowPortfolioPromotion: true,
+  },
+  {
+    id: CH(3), slug: "cinematic-sting", title: "Cinematic Sting",
+    prompt: "Score a 15-second logo sting for a fictional film studio.",
+    rules: RULES, category: "film_game_audio", startsInDays: 5, endsInDays: 19,
+    palette: ["#F59E0B", "#09090B"], allowPortfolioPromotion: true,
+  },
+  {
+    id: CH(4), slug: "night-drive-mixdown", title: "Night Drive Mixdown",
+    prompt: "Mix the same synthwave session your way and show your bus processing in the notes.",
+    rules: RULES, category: "mixing_mastering", startsInDays: -24, endsInDays: -10,
+    palette: ["#7C3AED", "#09090B"], allowPortfolioPromotion: true,
+  },
+];
+
+export const SEED_CHALLENGE_ENTRIES: SeedChallengeEntry[] = [
+  { id: EN(1), challengeId: CH(1), creatorId: SEED_CREATORS[0]!.id, title: "Rhodes in the Rain", notes: "Pitched the chords down a fourth and chopped on the off-beat.", aiDisclosure: "Human-Performed", tone: "warm", bpm: 86, durationSeconds: 9, enteredAfterHours: 5 },
+  { id: EN(2), challengeId: CH(1), creatorId: SEED_CREATORS[1]!.id, title: "Electric Piano Drill", notes: "Rhodes through a guitar amp sim, 808 glides underneath.", aiDisclosure: "Human-Performed", tone: "dark", bpm: 142, durationSeconds: 8, enteredAfterHours: 20 },
+  { id: EN(3), challengeId: CH(1), creatorId: SEED_CREATORS[5]!.id, title: "Keys Only", notes: "Played the progression live, then resampled the room mic.", aiDisclosure: "AI-Assisted", tone: "airy", bpm: 92, durationSeconds: 10, enteredAfterHours: 44 },
+  { id: EN(4), challengeId: CH(2), creatorId: SEED_CREATORS[2]!.id, title: "Kitchen Machines", notes: "Kettle, fridge hum, and a drawer of cutlery.", aiDisclosure: "Human-Performed", tone: "bright", bpm: 120, durationSeconds: 8, enteredAfterHours: 3 },
+  { id: EN(5), challengeId: CH(4), creatorId: SEED_CREATORS[1]!.id, title: "Night Drive (Lena's Mix)", notes: "Parallel bus compression, tape on the master.", aiDisclosure: "Human-Performed", tone: "bright", bpm: 118, durationSeconds: 9, enteredAfterHours: 30 },
+  { id: EN(6), challengeId: CH(4), creatorId: SEED_CREATORS[3]!.id, title: "Night Drive (Wide Mix)", notes: "Mid/side widening on the pads, mono below 120 Hz.", aiDisclosure: "Human-Performed", tone: "dark", bpm: 118, durationSeconds: 8, enteredAfterHours: 70 },
+];
+
+/** Public path of a seed entry's audio (served from public/). */
+export const seedEntryAudioPath = (e: SeedChallengeEntry) => `/seed/challenge/entry-${e.id.slice(-4)}.mp3`;
+export const seedChallengeCoverPath = (c: SeedChallenge) => `/seed/art/challenge-${c.slug}.svg`;

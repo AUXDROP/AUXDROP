@@ -5,6 +5,7 @@ import { limiter } from "../rate-limit";
 import { publicStorageUrl } from "../storage-url";
 import type { RangeReader } from "../validation/audio-metadata";
 import { friendlyDbError, type PublishBackend } from "./service";
+import { friendlyEntryError } from "../challenges/service";
 
 /**
  * Supabase PublishBackend.
@@ -76,6 +77,74 @@ export function createSupabasePublishBackend(userClient: SupabaseClient, userId:
         return { ok: false, error: friendlyDbError(error.message, error.code) };
       }
       return { ok: true, slug: (data as { slug: string }).slug };
+    },
+
+    // ---- Slice 3: challenge entries, promotion, profile (all as the user, so RLS + triggers apply)
+    checkSubmissionRateLimit: () => limiter("submission").check(`submission:${userId}`).allowed,
+    async getChallenge(challengeId) {
+      const { data } = await userClient
+        .from("challenges")
+        .select("id, starts_at, ends_at, allow_portfolio_promotion")
+        .eq("id", challengeId)
+        .maybeSingle();
+      return data
+        ? { id: data.id, startsAt: data.starts_at, endsAt: data.ends_at, allowPortfolioPromotion: data.allow_portfolio_promotion }
+        : null;
+    },
+    async findOwnSubmission(by) {
+      let q = userClient
+        .from("challenge_submissions")
+        .select("id, challenge_id, audio_storage_path, promoted_project_id")
+        .eq("creator_id", userId);
+      q = "id" in by ? q.eq("id", by.id) : q.eq("challenge_id", by.challengeId);
+      const { data } = await q.maybeSingle();
+      return data
+        ? { id: data.id, challengeId: data.challenge_id, audioStoragePath: data.audio_storage_path, promotedProjectId: data.promoted_project_id }
+        : null;
+    },
+    async insertSubmission(row) {
+      const { data, error } = await userClient
+        .from("challenge_submissions")
+        .insert({ ...row, creator_id: userId })
+        .select("id")
+        .single();
+      if (error || !data) {
+        console.error("[challenge] entry insert failed:", error?.message);
+        return { ok: false, error: friendlyEntryError(error?.message, error?.code) };
+      }
+      return { ok: true, id: data.id };
+    },
+    async withdrawSubmission(id) {
+      const { data, error } = await userClient
+        .from("challenge_submissions")
+        .delete()
+        .eq("id", id)
+        .eq("creator_id", userId)
+        .select("audio_storage_path");
+      if (error || !data?.length) return { ok: false, error: "This entry can't be withdrawn." };
+      return { ok: true, path: data[0]!.audio_storage_path as string };
+    },
+    async promoteSubmission(row) {
+      const { data, error } = await userClient.rpc("promote_challenge_entry", { p: row });
+      if (error) {
+        console.error("[challenge] promote_challenge_entry failed:", error.message);
+        return { ok: false, error: friendlyEntryError(error.message, error.code) };
+      }
+      return { ok: true, slug: (data as { slug: string }).slug };
+    },
+    async updateProfile(row) {
+      const { data: before } = await userClient.from("profiles").select("avatar_url, banner_url").eq("id", userId).maybeSingle();
+      const { error } = await userClient.from("profiles").update(row).eq("id", userId);
+      if (error) {
+        console.error("[profile] update failed:", error.message);
+        return {
+          ok: false,
+          error: /check constraint/i.test(error.message)
+            ? "Some profile details are out of range. Check the form and try again."
+            : "Couldn't save your profile. Please try again.",
+        };
+      }
+      return { ok: true, previous: { avatar: before?.avatar_url ?? null, banner: before?.banner_url ?? null } };
     },
   };
 }

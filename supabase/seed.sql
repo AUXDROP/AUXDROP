@@ -162,8 +162,47 @@ insert into public.project_credits (project_id, credited_profile_id, credited_na
 select '00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'Arc Score', 'Composer', 0
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000010' and sort_order = 0);
 
-insert into public.challenges (slug, title, prompt, rules, starts_at, ends_at)
-values ('flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression.', 'Free entry. One submission per creator. Max 10 minutes, MP3/WAV/FLAC up to 25 MB. Disclose any AI use.', now(), now() + interval '14 days')
-on conflict (slug) do nothing;
+-- Challenges (edit or add rows here or in the SQL Editor; there is no admin UI yet).
+insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
+values ('00000000-0000-4000-8000-000000000001', 'flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression. Chop it, pitch it, resample it: the keys should still be recognisable.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'beat_production', '/seed/art/challenge-flip-the-rhodes.svg', true, now() + interval '-3 days', now() + interval '11 days')
+on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
+insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
+values ('00000000-0000-4000-8000-000000000002', 'one-minute-foley', 'One-Minute Foley', 'Design a 60-second soundscape using only sounds you recorded around your home.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'sound_design', '/seed/art/challenge-one-minute-foley.svg', true, now() + interval '-1 days', now() + interval '4 days')
+on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
+insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
+values ('00000000-0000-4000-8000-000000000003', 'cinematic-sting', 'Cinematic Sting', 'Score a 15-second logo sting for a fictional film studio.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'film_game_audio', '/seed/art/challenge-cinematic-sting.svg', true, now() + interval '5 days', now() + interval '19 days')
+on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
+insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
+values ('00000000-0000-4000-8000-000000000004', 'night-drive-mixdown', 'Night Drive Mixdown', 'Mix the same synthwave session your way and show your bus processing in the notes.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'mixing_mastering', '/seed/art/challenge-night-drive-mixdown.svg', true, now() + interval '-24 days', now() + interval '-10 days')
+on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
+
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000001', c.id, '00000000-0000-4000-a000-000000000001', 'Rhodes in the Rain', 'Pitched the chords down a fourth and chopped on the off-beat.', 'Human-Performed', '/seed/challenge/entry-0001.mp3', 'audio/mpeg', 0, 9, now() + interval '-3 days' + interval '5 hours'
+from public.challenges c where c.slug = 'flip-the-rhodes'
+on conflict (challenge_id, creator_id) do nothing;
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000002', c.id, '00000000-0000-4000-a000-000000000002', 'Electric Piano Drill', 'Rhodes through a guitar amp sim, 808 glides underneath.', 'Human-Performed', '/seed/challenge/entry-0002.mp3', 'audio/mpeg', 0, 8, now() + interval '-3 days' + interval '20 hours'
+from public.challenges c where c.slug = 'flip-the-rhodes'
+on conflict (challenge_id, creator_id) do nothing;
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000003', c.id, '00000000-0000-4000-a000-000000000006', 'Keys Only', 'Played the progression live, then resampled the room mic.', 'AI-Assisted', '/seed/challenge/entry-0003.mp3', 'audio/mpeg', 0, 10, now() + interval '-3 days' + interval '44 hours'
+from public.challenges c where c.slug = 'flip-the-rhodes'
+on conflict (challenge_id, creator_id) do nothing;
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000004', c.id, '00000000-0000-4000-a000-000000000003', 'Kitchen Machines', 'Kettle, fridge hum, and a drawer of cutlery.', 'Human-Performed', '/seed/challenge/entry-0004.mp3', 'audio/mpeg', 0, 8, now() + interval '-1 days' + interval '3 hours'
+from public.challenges c where c.slug = 'one-minute-foley'
+on conflict (challenge_id, creator_id) do nothing;
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000005', c.id, '00000000-0000-4000-a000-000000000002', 'Night Drive (Lena''s Mix)', 'Parallel bus compression, tape on the master.', 'Human-Performed', '/seed/challenge/entry-0005.mp3', 'audio/mpeg', 0, 9, now() + interval '-24 days' + interval '30 hours'
+from public.challenges c where c.slug = 'night-drive-mixdown'
+on conflict (challenge_id, creator_id) do nothing;
+insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
+select '00000000-0000-4000-9000-000000000006', c.id, '00000000-0000-4000-a000-000000000004', 'Night Drive (Wide Mix)', 'Mid/side widening on the pads, mono below 120 Hz.', 'Human-Performed', '/seed/challenge/entry-0006.mp3', 'audio/mpeg', 0, 8, now() + interval '-24 days' + interval '70 hours'
+from public.challenges c where c.slug = 'night-drive-mixdown'
+on conflict (challenge_id, creator_id) do nothing;
 
 commit;

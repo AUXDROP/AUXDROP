@@ -55,13 +55,17 @@ AUXDROP (`auxdrop.com`) is a portfolio-first discovery, showcase, and creative-c
 - **Backend modes** (`src/lib/backend.ts`): `supabase` when URL + publishable key are set; otherwise `local` in dev/tests (seed projects + an in-memory auth/publish/storage backend in `src/lib/local/`, `src/lib/auth/local.ts`, `src/lib/publish/local-backend.ts`) or `none` on a production build (seed projects only; /auth says accounts aren't connected). Playwright sets `AUXDROP_LOCAL_DEMO=1`. Keep the app runnable and tests green without credentials, and keep the local backend's rules in step with the migrations.
 - **Auth:** `getCurrentUser()` (`src/lib/auth/session.ts`) for the signed-in user in any mode. Server actions in `src/app/auth/actions.ts`; Supabase email links land on `/auth/callback`. Always pass redirect targets through `safeNext()`. Pages that need a user `redirect(authUrl(path))`.
 - **Publishing:** `src/lib/publish/service.ts` holds the rules (backend-agnostic): `prepareUploads` (validate + quota + server-chosen paths + signed upload URLs) → browser uploads straight to Storage (keeps 25 MB bodies off Vercel functions) → `publishProject` (re-check real size, magic bytes, and duration from file headers via `src/lib/validation/audio-metadata.ts`, then `publish_project()` RPC as the user so RLS applies). Uploaded files are removed if anything fails.
+- **Challenges (Slice 3):** created and edited with SQL only (`supabase/seed.sql` or the SQL Editor, service role); no admin UI until the moderation slice. Entries follow the publish pattern (`prepareEntryUpload` → signed upload into `challenge-audio/<challenge>/<user>/` → `submitEntry` verifies the header). One entry per creator (unique constraint), only while open (RLS), file facts locked by `protect_submission_columns`. "Add to portfolio" calls `promote_challenge_entry()`: the project's `audio_media` row points at the entry file (`bucket = 'challenge-audio'`), so nothing is re-uploaded, and the AI disclosure is copied from the entry.
+- **Search:** nav search goes to `/search` (Projects / Creators tabs) via `search_catalog()` (pg_trgm, typo-tolerant). `/` and `/explore` still accept `?q=` as an exact filter. Without Supabase, `src/lib/search/fuzzy.ts` mirrors the scoring.
+- **Profiles:** avatar/banner live in `project-artwork/<user_id>/profile-*` (CHECK `profiles_media_paths`); `username`, `id`, `created_at` cannot be changed by clients.
 - **Hosting:** Vercel (repo-linked; PRs get Preview deployments).
 
 ## 7. Repo Map
 ```
 src/app/                 routes: / (Explore), /explore, /auth (+ /auth/callback), /publish, /projects/[slug], /u/[username], /account,
+                         /account/profile (profile editor), /challenges, /challenges/[slug], /creators, /search,
                          /api/health, /api/account/export, /api/local-storage + /api/local-media (local demo backend only)
-src/components/          layout/ (TopNav, AuthLinks, nav-config), explore/, projects/ (ProjectCard, PlayButton, ProjectPlayer, AiBadge), publish/ (PublishForm), auth/, profile/, forms/, audio/, brand/
+src/components/          layout/ (TopNav, AuthLinks, nav-config, SearchField), challenges/ (Countdown, EntryCard, EnterChallengeForm, YourEntry, PromoteForm), creators/, explore/, projects/ (ProjectCard, PlayButton, ProjectPlayer, AiBadge), publish/ (PublishForm), auth/, profile/, forms/, audio/, brand/
 src/lib/types.ts         domain enums + types (categories, AI disclosure, roles, variants)
 src/lib/validation/      audio.ts (MIME/size/duration guardrails, storage paths), audio-metadata.ts (magic bytes + WAV/FLAC/MP3 duration),
                          project.ts (slugify, Explore params), publish.ts (publish/credit/link/AI-disclosure schemas)
@@ -69,8 +73,11 @@ src/lib/projects/        explore filtering/sorting; queries.ts (Supabase reads),
 src/lib/auth/            redirect.ts (safeNext), schemas.ts, session.ts (getCurrentUser), local.ts (demo auth)
 src/lib/publish/         service.ts (rules), supabase-backend.ts, local-backend.ts
 src/lib/account/         data export + account deletion (Supabase and local)
+src/lib/challenges/      service.ts (enter / withdraw / promote rules), queries.ts, local-source.ts (seed windows relative to now), status.ts
+src/lib/creators/        directory query + filters;  src/lib/profile/ profile editor rules;  src/lib/search/ fuzzy.ts (trigram mirror of pg_trgm) + queries.ts
+src/lib/upload-client.ts browser helpers: measureDuration, uploadToTarget (signed URL or local demo route)
 src/lib/backend.ts       supabase | local | none
-src/lib/seed/            sample creators/projects (source for public/seed/* and supabase/seed.sql)
+src/lib/seed/            sample creators/projects/challenges/entries (source for public/seed/* and supabase/seed.sql)
 src/lib/rate-limit.ts    app-level limiter (DB triggers are the authoritative backstop)
 supabase/migrations/     schema, RLS, storage buckets + policies, rate-limit triggers, export/delete functions
 supabase/seed.sql        generated by `npm run seed:assets`; do not hand-edit
@@ -110,8 +117,8 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
    npx supabase db push --remote --dry-run  # preview
    npx supabase db push --remote            # apply supabase/migrations/*
    ```
-   CLI v3 targets the **local** stack by default, so `--remote` is required for the hosted project. Migrations run in filename order: `20261207000000_init_auxdrop.sql` (tables, RLS, buckets, rate limits, export/delete) then `20261207100000_slice2_auth_publish.sql` (publish RPC, folder-scoped RLS, protected columns, upload quota, username handling, export v2). Never edit a migration that has been pushed; add a new one with `npx supabase migration new <name>`.
-5. Sample data (dev/staging projects only, not production): `npx supabase db push --remote --include-seed`, or paste `supabase/seed.sql` into the SQL Editor. Seed users have no password and cannot sign in.
+   CLI v3 targets the **local** stack by default, so `--remote` is required for the hosted project. Migrations run in filename order: `20261207000000_init_auxdrop.sql` (tables, RLS, buckets, rate limits, export/delete) then `20261207100000_slice2_auth_publish.sql` (publish RPC, folder-scoped RLS, protected columns, upload quota, username handling, export v2), then `20261207110000_slice3_challenges_creators_search.sql` (revokes public execute on Supabase's `rls_auto_enable()`, entry audio format/size/label, `promote_challenge_entry()`, profile guards, pg_trgm `search_catalog()`, `creator_directory()`). Never edit a migration that has been pushed; add a new one with `npx supabase migration new <name>`.
+5. Sample data (dev/staging projects only, not production): `npx supabase db push --remote --include-seed`, or paste `supabase/seed.sql` into the SQL Editor. Seed users have no password and cannot sign in. Re-running the seed refreshes the sample challenge windows relative to `now()`. For production challenges, insert rows into `public.challenges` in the SQL Editor (slug, title, prompt, rules, category, cover_image_path, starts_at, ends_at).
 6. **Storage:** the migrations create `project-artwork` (public, 5 MB, JPEG/PNG/WebP), `project-audio` (public, 25 MB, MP3/WAV/FLAC), and `challenge-audio` (public, 25 MB, MP3/WAV/FLAC). Confirm under Storage → Buckets (size limit + allowed MIME types shown per bucket); do not create them by hand. Browsers can't insert into these buckets directly: the app issues signed upload URLs with the **secret key** after checking the hourly quota, then verifies each file. Owners can still update/delete files in their own `<user_id>/` folder. The 600 s duration limit is enforced by the app (header inspection) and the `audio_media.duration_seconds` CHECK, not by Storage.
 7. **Auth:**
    - Authentication → **URL Configuration**: Site URL `https://auxdrop.com` (or the Vercel production URL until the domain is attached). Redirect URLs: `http://localhost:3000/**`, `https://auxdrop.com/**`, and for Vercel Previews `https://*-<vercel-team-slug>.vercel.app/**`. Sign-up confirmation links go to `<origin>/auth/callback?next=<page>`, which these wildcards cover.
@@ -142,3 +149,11 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
 3. The project appears on Explore (Latest) and on `/u/<username>`.
 4. Try a 12-minute file or a renamed `.txt` → rejected with a clear message, and nothing is left in Storage.
 5. `/account` → **Download my data** returns JSON; **Delete my account** removes the profile, projects, and Storage files.
+
+### D. Slice 3 smoke test (after the Slice 3 migration is pushed)
+1. The nav shows **Explore | Challenges | Creators**. `/challenges` shows an open spotlight with a ticking countdown and entry count (with seed data, or after you insert a challenge).
+2. Signed in, open an open challenge → upload a WAV/MP3/FLAC → it appears under **Your entry** and in the entries grid; the form is gone (one entry per creator). Play two entries: only one plays.
+3. **Add to portfolio** → add artwork → you land on the new project; its audio plays from `challenge-audio` (Storage shows no second copy in `project-audio`).
+4. `/u/<you>` → **Edit profile**: set avatar, banner, roles, bio, location, a link → they show on your profile and in `/creators` (try the role and location filters and the Newest sort).
+5. Nav search: type a misspelled creator name (e.g. `nightshfit` with seed data) → Projects and Creators tabs both find it.
+

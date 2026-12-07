@@ -16,6 +16,7 @@ export function seedCreatorProfiles(): CreatorProfile[] {
     bio: c.bio,
     location: c.location,
     avatarUrl: null,
+    bannerUrl: null,
     roles: c.roles,
     externalLinks: [],
   }));
@@ -28,7 +29,8 @@ function localProfiles(): CreatorProfile[] {
     displayName: p.displayName,
     bio: p.bio,
     location: p.location,
-    avatarUrl: null,
+    avatarUrl: p.avatarPath ? publicStorageUrl("project-artwork", p.avatarPath) : null,
+    bannerUrl: p.bannerPath ? publicStorageUrl("project-artwork", p.bannerPath) : null,
     roles: p.roles,
     externalLinks: p.externalLinks,
   }));
@@ -54,7 +56,7 @@ function localProjectToDetail(p: LocalProject, creators: Map<string, CreatorProf
       id: a.id,
       variant: a.variant,
       label: a.label,
-      url: publicStorageUrl("project-audio", a.storagePath),
+      url: publicStorageUrl(a.bucket ?? "project-audio", a.storagePath),
       mimeType: a.mimeType,
       durationSeconds: a.durationSeconds,
     })),
