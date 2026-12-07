@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { getSupabasePublicConfig } from "@/lib/env";
 
 /**
  * Refreshes the Supabase auth session cookie on each request (Server
  * Components can't write cookies). No-op when Supabase isn't configured.
  */
 export async function middleware(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return NextResponse.next();
+  const config = getSupabasePublicConfig();
+  if (!config) return NextResponse.next();
+  const { url, key } = config;
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {

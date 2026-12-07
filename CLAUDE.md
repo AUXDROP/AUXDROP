@@ -130,18 +130,25 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
 ### B. Vercel project
 1. https://vercel.com/new → Import `AUXDROP/AUXDROP` from GitHub. Framework preset: Next.js (auto-detected). Leave build/output settings at defaults; Node 22.
 2. Project → Settings → **Environment Variables**:
-   | Key | Production | Preview | Development |
+   | Key (either name works) | Production | Preview | Development |
    |---|---|---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | ✓ | ✓ | ✓ |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✓ | ✓ | ✓ |
-   | `SUPABASE_SECRET_KEY` (mark **Sensitive**; required for publishing + account deletion) | ✓ | ✓ | — |
-   | `NEXT_PUBLIC_SITE_URL` | `https://auxdrop.com` | (leave unset) | `http://localhost:3000` |
+   | `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_URL` | ✓ | ✓ | ✓ |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`) | ✓ | ✓ | ✓ |
+   | `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` (mark **Sensitive**; required for publishing + account deletion) | ✓ | ✓ | — |
+   | `NEXT_PUBLIC_SITE_URL` or `SITE_URL` | `https://auxdrop.com` | (leave unset) | `http://localhost:3000` |
+   The unprefixed public names are copied onto `NEXT_PUBLIC_*` by `next.config.ts` at build time, so the browser still gets the URL and anon key. The service-role/secret key is never copied, and must never be given a `NEXT_PUBLIC_` name. `RESEND_API_KEY` is unused so far (email goes through Supabase Auth SMTP).
    Alternatively, install the Supabase integration from the Vercel Marketplace to sync these automatically, then confirm the names match the table.
 3. Deploy: the import triggers the first deployment; later, every push to `main` deploys Production and every PR gets a Preview URL. `NEXT_PUBLIC_*` values are inlined at build time, so **redeploy after changing them** (Deployments → ⋯ → Redeploy).
 4. Domain: Settings → Domains → add `auxdrop.com` (and `www.auxdrop.com` → redirect), then update the Supabase Site URL.
 5. Verify: open `<deployment-url>/api/health` (`backend: "supabase"`, `secretKeyConfigured: true`), play two tracks on Explore and confirm only one plays at a time, then run the Slice 2 smoke test below.
    Do **not** set `AUXDROP_LOCAL_DEMO` on Vercel.
 6. Optional: `npx vercel link` and `npx vercel env pull .env.local` to sync env vars to your machine.
+7. **If the live URL shows Vercel's plain `404: NOT_FOUND` page** (not the AUXDROP-styled 404), the deployment isn't serving the app. `vercel.json` pins framework `nextjs`, `npm ci`, and `npm run build`; also check in the dashboard:
+   - Settings → **Build and Deployment**: Framework Preset **Next.js**; Root Directory **empty** (the app is at the repo root); Output Directory override **off**; Node.js **22.x**.
+   - Settings → **Environments → Production**: branch tracking is **`main`**.
+   - Deployments: the newest **Production** deployment is from `main` at the latest commit and is **Ready** (a failed build serves nothing). Open its Build Logs if not.
+   - Settings → **Domains**: the URL you open is attached to this project (a `*.vercel.app` alias from a deleted or other project also returns `NOT_FOUND`).
+   - Then Deployments → newest Production → ⋯ → **Redeploy** (untick "Use existing Build Cache"). `/api/health` reports the deployed `commit`.
 
 ### C. Slice 2 smoke test (Preview or Production, after A + B)
 1. Signed out, open `/publish` → you land on `/auth?next=%2Fpublish`. Create an account → confirm the email → you return to `/publish` and the nav shows **Publish** + your avatar.

@@ -117,8 +117,9 @@ export async function listChallenges(): Promise<Challenge[]> {
   if (!supabase) return sortChallenges(localModel().challenges);
   const { data, error } = await supabase.from("challenges").select(CHALLENGE_COLUMNS).order("ends_at", { ascending: false }).limit(100);
   if (error || !data) {
-    console.error("[challenges] Supabase query failed:", error?.message);
-    return [];
+    // Like Explore: an unreachable or not-yet-migrated database serves seed data.
+    console.error("[challenges] Supabase query failed, serving seed data:", error?.message);
+    return sortChallenges(localModel().challenges);
   }
   return sortChallenges((data as unknown as ChallengeRow[]).map(toChallenge));
 }
@@ -126,17 +127,13 @@ export async function listChallenges(): Promise<Challenge[]> {
 /** One challenge with its entries (newest first). */
 export async function getChallengeBySlug(slug: string): Promise<{ challenge: Challenge; entries: ChallengeEntry[] } | null> {
   const supabase = await createSupabasePublicClient();
-  if (!supabase) {
-    const m = localModel();
-    const challenge = m.challenges.find((c) => c.slug === slug);
-    if (!challenge) return null;
-    return { challenge, entries: m.entries.filter((e) => e.challengeId === challenge.id).slice(0, MAX_ENTRIES) };
-  }
+  if (!supabase) return localChallenge(slug);
   const { data, error } = await supabase.from("challenges").select(CHALLENGE_COLUMNS).eq("slug", slug).maybeSingle();
-  if (error || !data) {
-    if (error) console.error("[challenge] Supabase query failed:", error.message);
-    return null;
+  if (error) {
+    console.error("[challenge] Supabase query failed, serving seed data:", error.message);
+    return localChallenge(slug);
   }
+  if (!data) return null;
   const challenge = toChallenge(data as unknown as ChallengeRow);
   const { data: rows, error: e2 } = await supabase
     .from("challenge_submissions")
@@ -146,6 +143,13 @@ export async function getChallengeBySlug(slug: string): Promise<{ challenge: Cha
     .limit(MAX_ENTRIES);
   if (e2) console.error("[challenge] entries query failed:", e2.message);
   return { challenge, entries: ((rows ?? []) as unknown as EntryRow[]).map(toEntry) };
+}
+
+function localChallenge(slug: string): { challenge: Challenge; entries: ChallengeEntry[] } | null {
+  const m = localModel();
+  const challenge = m.challenges.find((c) => c.slug === slug);
+  if (!challenge) return null;
+  return { challenge, entries: m.entries.filter((e) => e.challengeId === challenge.id).slice(0, MAX_ENTRIES) };
 }
 
 /** A creator's challenge entries across all challenges, newest first. */
@@ -158,6 +162,9 @@ export async function getEntriesByCreator(creatorId: string): Promise<ChallengeE
     .eq("creator_id", creatorId)
     .order("created_at", { ascending: false })
     .limit(48);
-  if (error) console.error("[profile] entries query failed:", error.message);
+  if (error) {
+    console.error("[profile] entries query failed, serving seed data:", error.message);
+    return localModel().entries.filter((e) => e.creator.id === creatorId);
+  }
   return ((data ?? []) as unknown as EntryRow[]).map(toEntry);
 }
