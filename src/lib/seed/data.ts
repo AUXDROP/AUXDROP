@@ -6,8 +6,8 @@
  * regenerates the matching audio/artwork in public/seed and supabase/seed.sql
  * from this same list, so the local fallback and the database never drift.
  *
- * Everything here is clearly fictional demo content. Play counts are only
- * used to order the "Trending" sort and are never displayed as real metrics.
+ * Everything here is clearly fictional demo content. Display stats for it
+ * (plays, likes, followers) live in ./showcase.ts and apply to seed rows only.
  */
 import type { AiDisclosure, AudioVariant, CreatorRole, ProjectCategory } from "../types";
 
@@ -244,4 +244,13 @@ export const SEED_CHALLENGE_ENTRIES: SeedChallengeEntry[] = [
 
 /** Public path of a seed entry's audio (served from public/). */
 export const seedEntryAudioPath = (e: SeedChallengeEntry) => `/seed/challenge/entry-${e.id.slice(-4)}.mp3`;
-export const seedChallengeCoverPath = (c: SeedChallenge) => `/seed/art/challenge-${c.slug}.svg`;
+/**
+ * Seed covers: artwork cropped from the Dec 2026 UI mockups (JPG) where a crop
+ * was usable; the rest are illustrated SVG scenes from scripts/seed-art.mjs.
+ */
+export const SEED_PHOTO_COVERS = new Set([
+  "after-hours-tape", "glass-district-before-after", "harbor-lights-theme", "neon-runner", "northern-gate-cue",
+  "pocket-bass-session", "reactor-ui-pack", "challenge-flip-the-rhodes", "challenge-night-drive-mixdown", "challenge-one-minute-foley",
+]);
+export const seedCoverPath = (key: string) => `/seed/art/${key}.${SEED_PHOTO_COVERS.has(key) ? "jpg" : "svg"}`;
+export const seedChallengeCoverPath = (c: SeedChallenge) => seedCoverPath(`challenge-${c.slug}`);

@@ -1,3 +1,4 @@
+import { seedCoverPath } from "./seed/data";
 import { localObjectUrl } from "./local/store";
 import { supabaseUrlFrom } from "./env";
 
@@ -8,6 +9,9 @@ import { supabaseUrlFrom } from "./env";
  * - Otherwise (local demo backend): the same-origin /api/local-media route.
  */
 export function publicStorageUrl(bucket: string, path: string): string {
+  // Sample data rows may predate the artwork swap (.svg -> .jpg); always serve the current seed file.
+  const seedArt = /^\/seed\/art\/([a-z0-9-]+)\.(?:svg|jpg)$/.exec(path);
+  if (seedArt) return seedCoverPath(seedArt[1]!);
   if (path.startsWith("/") || /^https?:\/\//.test(path)) return path;
   const base = supabaseUrlFrom();
   if (!base) return localObjectUrl(bucket, path);

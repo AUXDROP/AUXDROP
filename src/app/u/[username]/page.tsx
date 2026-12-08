@@ -13,6 +13,9 @@ import { getEntriesByCreator } from "@/lib/challenges/queries";
 import { skipOptimizer } from "@/components/projects/ProjectCard";
 import Image from "next/image";
 import { ReportButton } from "@/components/moderation/ReportButton";
+import { compactNumber, showcaseCreator } from "@/lib/seed/showcase";
+import { BadgePill, TrophyIcon, VerifiedBadge } from "@/components/showcase/Showcase";
+import { FollowButton } from "@/components/showcase/FollowButton";
 
 type Params = Promise<{ username: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -35,60 +38,117 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
   const filter = typeof sp.category === "string" && (used as string[]).includes(sp.category) ? (sp.category as ProjectCategory) : null;
   const shown = filter ? projects.filter((p) => p.category === filter) : projects;
 
-  return (
-    <main className="mx-auto max-w-[1600px] px-4 pb-32 pt-6 sm:px-6" data-testid="creator-profile">
-      {profile.bannerUrl && (
-        <div className="relative -mx-4 mb-4 h-32 overflow-hidden sm:mx-0 sm:h-44 sm:rounded-lg" data-testid="profile-banner">
-          <Image src={profile.bannerUrl} alt="" fill sizes="100vw" priority className="object-cover" unoptimized={skipOptimizer(profile.bannerUrl)} />
-        </div>
-      )}
-      <header className="flex flex-col gap-5 rounded-2xl border border-ax-border bg-ax-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex items-center gap-4">
-          <Avatar url={profile.avatarUrl} name={profile.displayName} size={80} />
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight">{profile.displayName}</h1>
-            <p className="text-sm text-ax-silver">
-              @{profile.username}
-              {profile.location && <span data-testid="profile-location"> · {profile.location}</span>}
-            </p>
-            {profile.roles.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Roles">
-                {profile.roles.map((r) => (
-                  <li key={r} className="rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver">{ROLE_LABELS[r]}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyLinkButton path={`/u/${profile.username}`} />
-          {!isOwner && (
-            <ReportButton targetType="profile" targetId={profile.id} targetLabel={`${profile.displayName} (@${profile.username})`} />
-          )}
-          {isOwner && (
-            <>
-              <Link href="/account/profile" data-testid="edit-profile" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
-                Edit profile
-              </Link>
-              <Link href="/account" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
-                Account
-              </Link>
-              <Link href="/publish" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-sm font-semibold hover:bg-ax-signal/90">
-                Publish
-              </Link>
-            </>
-          )}
-        </div>
-      </header>
+  const fromChallenges = entries.filter((e) => e.promotedProjectSlug).length;
+  const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
+  const showcase = showcaseCreator(profile.username);
+  const banner = profile.bannerUrl ?? showcase?.bannerUrl ?? null;
 
-      {(profile.bio || profile.externalLinks.length > 0) && (
-        <div className="flex flex-col gap-3 py-5">
-          {profile.bio && <p className="max-w-2xl text-sm leading-relaxed text-ax-silver" data-testid="profile-bio">{profile.bio}</p>}
+  return (
+    <main className="mx-auto grid max-w-[1600px] gap-6 px-4 pb-32 pt-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_300px]" data-testid="creator-profile">
+      <div className="flex min-w-0 flex-col">
+      <header className="overflow-hidden rounded-2xl border border-ax-border bg-ax-surface">
+        {banner ? (
+          <div className="relative h-36 sm:h-52" data-testid="profile-banner">
+            <Image src={banner} alt="" fill sizes="100vw" priority className="object-cover" unoptimized={skipOptimizer(banner)} />
+          </div>
+        ) : projects[0] ? (
+          <div aria-hidden className="relative h-36 sm:h-52">
+            <Image src={projects[0].coverImageUrl} alt="" fill sizes="100vw" priority className="object-cover opacity-70" unoptimized={skipOptimizer(projects[0].coverImageUrl)} />
+            <div className="absolute inset-0 bg-gradient-to-t from-ax-surface to-transparent" />
+          </div>
+        ) : (
+          <div aria-hidden className="h-24 bg-[radial-gradient(ellipse_at_80%_0%,rgb(124_58_237/0.45),transparent_55%),radial-gradient(ellipse_at_10%_100%,rgb(255_59_48/0.3),transparent_50%),linear-gradient(110deg,#18181b,#111216)] sm:h-32" />
+        )}
+        <div className="flex flex-col gap-4 px-5 pb-5 sm:px-6">
+          <div className="-mt-12 flex flex-col gap-4 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex items-end gap-4">
+              <Avatar url={profile.avatarUrl} name={profile.displayName} size={128} username={profile.username} className="border-4 border-ax-surface" />
+              <div className="min-w-0 pb-1 pt-12 sm:pt-14">
+                <h1 className="font-display flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                  {profile.displayName}
+                  {showcase?.verified && <VerifiedBadge className="h-5 w-5" />}
+                </h1>
+                <p className="text-sm text-ax-silver">@{profile.username}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyLinkButton path={`/u/${profile.username}`} label="Share profile" />
+              {!isOwner && showcase && <FollowButton />}
+              {!isOwner && (
+                <a href="#links" className="rounded-lg border border-ax-border px-3.5 py-2 text-sm font-semibold hover:border-ax-silver">
+                  ✉ Message
+                </a>
+              )}
+              {!isOwner && (
+                <ReportButton targetType="profile" targetId={profile.id} targetLabel={`${profile.displayName} (@${profile.username})`} />
+              )}
+              {isOwner && (
+                <>
+                  <Link href="/account/profile" data-testid="edit-profile" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
+                    Edit profile
+                  </Link>
+                  <Link href="/publish" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-sm font-semibold hover:bg-ax-signal/90">
+                    Publish
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+
+          {showcase && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Badges" data-testid="profile-badges">
+              {showcase.badges.map((b) => (
+                <li key={b.label}>
+                  <BadgePill badge={b} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {profile.roles.length > 0 && !showcase && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Roles">
+              {profile.roles.map((r, i) => (
+                <li
+                  key={r}
+                  className={clsx(
+                    "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                    i === 0 ? "bg-ax-signal/15 text-[#ff6b63]" : "border border-ax-border text-ax-silver",
+                  )}
+                >
+                  {ROLE_LABELS[r]}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-ax-silver">
+            {profile.location && <span data-testid="profile-location">⌖ {profile.location}</span>}
+            {showcase && <span>▦ Member since {showcase.memberSince}</span>}
+          </p>
+          <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-ax-silver">
+            <span>
+              <span className="tabular font-semibold text-ax-white">{projects.length}</span> {projects.length === 1 ? "Project" : "Projects"}
+            </span>
+            <span>
+              • <span className="tabular font-semibold text-ax-white">{showcase ? showcase.challengeEntries : entries.length}</span> Challenges
+            </span>
+            {showcase && (
+              <>
+                <span>
+                  • <span className="tabular font-semibold text-ax-white">{compactNumber(showcase.followers)}</span> Followers
+                </span>
+                <span>
+                  • <span className="tabular font-semibold text-ax-white">{compactNumber(showcase.likes)}</span> Likes
+                </span>
+              </>
+            )}
+          </p>
+
+          {profile.bio && <p className="max-w-3xl text-sm leading-relaxed text-ax-white/85" data-testid="profile-bio">{profile.bio}</p>}
           {profile.externalLinks.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
+            <ul id="links" className="flex scroll-mt-24 flex-wrap gap-x-4 gap-y-1">
               {profile.externalLinks.map((l) => (
                 <li key={l.url}>
-                  <a href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="text-sm font-semibold text-ax-white hover:underline">
+                  <a href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="text-sm font-semibold text-ax-silver hover:text-ax-white">
                     {l.label} ↗
                   </a>
                 </li>
@@ -96,12 +156,12 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
             </ul>
           )}
         </div>
-      )}
+      </header>
 
-      <section aria-labelledby="portfolio-h" className="mt-4 flex flex-col gap-4">
+      <section aria-labelledby="portfolio-h" className="mt-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="portfolio-h" className="font-display mr-2 text-lg font-semibold">
-            Projects <span className="tabular text-ax-muted">{projects.length}</span>
+            Portfolio <span className="tabular text-ax-muted">({projects.length})</span>
           </h2>
           {used.length > 1 && (
             <nav aria-label="Filter projects" className="flex flex-wrap gap-1.5">
@@ -127,10 +187,10 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
             {shown.map((p) => <ProjectCard key={p.id} project={p} />)}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-ax-border px-6 py-14 text-center" data-testid="profile-empty">
+          <div className="rounded-xl border border-dashed border-ax-border px-6 py-14 text-center" data-testid="profile-empty">
             <p className="font-display text-lg font-semibold">{isOwner ? "Your portfolio is empty" : "No projects yet"}</p>
             {isOwner && (
-              <Link href="/publish" className="mt-4 inline-block rounded-md bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
+              <Link href="/publish" className="mt-4 inline-block rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
                 Publish your first project
               </Link>
             )}
@@ -147,6 +207,88 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           </div>
         </section>
       )}
+      </div>
+
+      <aside aria-label="Creator highlights" className="flex flex-col gap-4">
+        {showcase && (
+          <section aria-labelledby="stats-h" className={panel} data-testid="profile-stats">
+            <h2 id="stats-h" className="font-display text-base font-semibold">Stats &amp; Badges</h2>
+            <div className="mt-4 flex flex-col gap-4 text-sm">
+              {[
+                { label: "Progress", value: `${projects.length}/25`, pct: Math.min(100, (projects.length / 25) * 100), bar: "bg-ax-signal" },
+                { label: "Project Badges", value: "🏆".repeat(Math.min(3, showcase.challengeWins)), pct: Math.min(100, showcase.challengeWins * 25), bar: "bg-[#F59E0B]" },
+                { label: "Win Rate", value: `${showcase.winRate}%`, pct: showcase.winRate, bar: "bg-ax-electric" },
+              ].map((row) => (
+                <div key={row.label}>
+                  <p className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-ax-white/90">
+                      <TrophyIcon className="text-ax-silver" /> {row.label}
+                    </span>
+                    <span className="tabular text-ax-silver">{row.value}</span>
+                  </p>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ax-border">
+                    <div className={`h-full rounded-full ${row.bar}`} style={{ width: `${row.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {showcase && showcase.services.length > 0 && (
+          <section aria-labelledby="services-h" className={panel}>
+            <h2 id="services-h" className="font-display text-base font-semibold">Services &amp; Licensing</h2>
+            <ul className="mt-3 flex flex-col gap-2 text-sm text-ax-white/90">
+              {showcase.services.map((sv) => (
+                <li key={sv} className="flex items-center gap-2">
+                  <span className="text-ax-silver">▣</span> {sv}
+                </li>
+              ))}
+            </ul>
+            <a href="#links" className="mt-4 block rounded-lg border border-ax-border py-2 text-center text-sm font-semibold hover:border-ax-silver">
+              Inquire for Custom Work
+            </a>
+          </section>
+        )}
+        <section aria-labelledby="glance-h" className={panel}>
+          <h2 id="glance-h" className="font-display text-base font-semibold">At a glance</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-xs text-ax-muted">Projects</dt>
+              <dd className="tabular font-display text-xl font-bold">{projects.length}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ax-muted">Challenge entries</dt>
+              <dd className="tabular font-display text-xl font-bold">{entries.length}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ax-muted">From challenges</dt>
+              <dd className="tabular font-display text-xl font-bold">{fromChallenges}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ax-muted">Categories</dt>
+              <dd className="tabular font-display text-xl font-bold">{used.length}</dd>
+            </div>
+          </dl>
+        </section>
+        {entries.length > 0 && (
+          <section aria-labelledby="recent-ch-h" className={panel}>
+            <h2 id="recent-ch-h" className="font-display text-base font-semibold">Recent Challenges</h2>
+            <ul className="mt-2 flex flex-col">
+              {entries.slice(0, 4).map(
+                (e) =>
+                  e.challenge && (
+                    <li key={e.id}>
+                      <Link href={`/challenges/${e.challenge.slug}`} className="-mx-2 block rounded-lg px-2 py-2 hover:bg-ax-dark">
+                        <span className="block truncate text-sm font-semibold">{e.challenge.title}</span>
+                        <span className="block truncate text-xs text-ax-silver">{e.title}</span>
+                      </Link>
+                    </li>
+                  ),
+              )}
+            </ul>
+          </section>
+        )}
+      </aside>
     </main>
   );
 }

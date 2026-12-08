@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { prepareProfileImagesAction, saveProfileAction } from "@/app/account/profile/actions";
@@ -93,12 +94,13 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
     }
   }
 
-  const section = "flex flex-col gap-5 rounded-lg border border-ax-border bg-ax-dark p-5";
+  const section = "flex flex-col gap-5 rounded-xl border border-ax-border bg-ax-dark p-5";
   const fileClass =
     "text-xs text-ax-silver file:mr-2 file:rounded-md file:border-0 file:bg-ax-border file:px-2 file:py-1 file:text-xs file:font-semibold file:text-ax-white";
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6" data-testid="profile-editor">
+    <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]" data-testid="profile-editor">
+      <div className="flex min-w-0 flex-col gap-6">
       <section className={section} aria-labelledby="images-h">
         <h2 id="images-h" className="font-display text-lg font-semibold">Avatar and banner</h2>
         <div className="relative h-32 overflow-hidden rounded-md border border-ax-border bg-gradient-to-r from-ax-dark via-ax-black to-ax-dark">
@@ -137,9 +139,14 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
 
       <section className={section} aria-labelledby="about-h">
         <h2 id="about-h" className="font-display text-lg font-semibold">About</h2>
-        <Field id="displayName" label="Display name" error={errors.displayName}>
-          <input id="displayName" value={displayName} maxLength={60} onChange={(e) => setDisplayName(e.target.value)} aria-invalid={!!errors.displayName} className={inputClass} />
-        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="displayName" label="Display name" error={errors.displayName}>
+            <input id="displayName" value={displayName} maxLength={60} onChange={(e) => setDisplayName(e.target.value)} aria-invalid={!!errors.displayName} className={inputClass} />
+          </Field>
+          <Field id="username-readonly" label="Username" hint={`auxdrop.com/u/${profile.username} · can't be changed`}>
+            <input id="username-readonly" value={profile.username} readOnly disabled className={clsx(inputClass, "opacity-70")} />
+          </Field>
+        </div>
         <Field id="bio" label="Bio" error={errors.bio} hint={<span className="tabular">{bio.length}/500</span>}>
           <textarea id="bio" rows={4} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} className={inputClass} />
         </Field>
@@ -192,12 +199,56 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
       {errors._form && (
         <p role="alert" data-testid="profile-error" className="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-sm text-status-error">{errors._form}</p>
       )}
-      <div className="flex items-center justify-end gap-4">
-        {status && <p className="text-sm text-ax-silver" aria-live="polite">{status}</p>}
-        <button type="submit" disabled={busy} className="rounded-md bg-ax-signal px-5 py-2.5 text-sm font-semibold hover:bg-ax-signal/90 disabled:opacity-60">
+      <div className="flex items-center justify-end gap-3">
+        {status && <p className="mr-auto text-sm text-ax-silver" aria-live="polite">{status}</p>}
+        <Link href={`/u/${profile.username}`} className="rounded-full border border-ax-border px-5 py-2.5 text-sm font-semibold hover:border-ax-silver">
+          Cancel
+        </Link>
+        <button type="submit" disabled={busy} className="rounded-full bg-ax-signal px-5 py-2.5 text-sm font-semibold hover:bg-ax-signal/90 disabled:opacity-60">
           {busy ? "Saving…" : "Save profile"}
         </button>
       </div>
+      </div>
+
+      <aside aria-labelledby="preview-h" className="h-fit overflow-hidden rounded-xl border border-ax-border bg-ax-surface lg:sticky lg:top-24" data-testid="profile-preview">
+        <h2 id="preview-h" className="font-display px-5 pb-3 pt-4 text-base font-semibold">Live preview</h2>
+        <div className="relative h-24 bg-[linear-gradient(110deg,#18181b,#111216)]">
+          {shownBanner && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shownBanner} alt="" className="h-full w-full object-cover" />
+          )}
+        </div>
+        <div className="flex flex-col gap-2 px-5 pb-5">
+          <div className="font-display -mt-9 grid h-[72px] w-[72px] place-items-center overflow-hidden rounded-full border-4 border-ax-surface bg-gradient-to-br from-ax-electric to-ax-signal text-2xl font-bold uppercase">
+            {shownAvatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shownAvatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              displayName.slice(0, 1) || "?"
+            )}
+          </div>
+          <div>
+            <p className="font-display text-lg font-bold" data-testid="preview-name">{displayName || "Your name"}</p>
+            <p className="text-xs text-ax-silver">
+              @{profile.username}
+              {location && <> · {location}</>}
+            </p>
+          </div>
+          {roles.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {roles.map((r) => (
+                <li key={r} className="rounded-full border border-ax-border px-2 py-0.5 text-[11px] text-ax-silver">{ROLE_LABELS[r]}</li>
+              ))}
+            </ul>
+          )}
+          {bio && <p className="line-clamp-4 text-sm text-ax-white/85">{bio}</p>}
+          {links.some((l) => l.label && l.url) && (
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-ax-silver">
+              {links.filter((l) => l.label && l.url).map((l, i) => <li key={i}>{l.label} ↗</li>)}
+            </ul>
+          )}
+        </div>
+      </aside>
     </form>
   );
 }

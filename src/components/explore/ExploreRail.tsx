@@ -6,6 +6,9 @@ import { listChallenges } from "@/lib/challenges/queries";
 import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
 import { Avatar } from "@/components/profile/Avatar";
 import { FreeBadge } from "@/components/challenges/FreeBadge";
+import { FollowButton } from "@/components/showcase/FollowButton";
+import { VerifiedBadge } from "@/components/showcase/Showcase";
+import { showcaseCreator } from "@/lib/seed/showcase";
 
 /** Most common tags across the projects on screen (real data only). */
 export function topTags(projects: ExploreProject[], limit = 8): string[] {
@@ -42,22 +45,26 @@ export async function ExploreRail({ projects }: { projects: ExploreProject[] }) 
       {featured.length > 0 && (
         <section aria-labelledby="rail-creators" className={panel}>
           <div className="mb-2 flex items-center justify-between">
-            <h2 id="rail-creators" className="font-display text-base font-semibold">Featured creators</h2>
+            <h2 id="rail-creators" className="font-display text-base font-semibold">Featured Creators</h2>
             <Link href="/creators" className="text-xs text-ax-silver hover:text-ax-white">View all →</Link>
           </div>
           <ul className="flex flex-col">
             {featured.map((c) => (
-              <li key={c.id}>
-                <Link href={`/u/${c.username}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-ax-dark">
-                  <Avatar url={c.avatarUrl} name={c.displayName} size={40} />
+              <li key={c.id} className="flex items-center gap-2">
+                <Link href={`/u/${c.username}`} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 hover:bg-ax-dark">
+                  <Avatar url={c.avatarUrl} name={c.displayName} size={40} username={c.username} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-ax-white">{c.displayName}</span>
+                    <span className="block truncate text-sm font-semibold text-ax-white">
+                      {c.displayName}
+                      {showcaseCreator(c.username)?.verified && <VerifiedBadge className="ml-1" />}
+                    </span>
                     <span className="block truncate text-xs text-ax-silver">
                       <span className="tabular">{c.projectCount}</span> {c.projectCount === 1 ? "project" : "projects"}
                       {c.roles[0] && <> · {ROLE_LABELS[c.roles[0]]}</>}
                     </span>
                   </span>
                 </Link>
+                {showcaseCreator(c.username) && <FollowButton variant="pill" />}
               </li>
             ))}
           </ul>
@@ -86,13 +93,16 @@ export async function ExploreRail({ projects }: { projects: ExploreProject[] }) 
 
       {tags.length > 0 && (
         <section aria-labelledby="rail-tags" className={panel}>
-          <h2 id="rail-tags" className="font-display mb-3 text-base font-semibold">Popular tags</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="rail-tags" className="font-display text-base font-semibold">Trending Tags</h2>
+            <Link href="/search" className="text-xs text-ax-silver hover:text-ax-white">View all →</Link>
+          </div>
           <ul className="flex flex-wrap gap-2">
             {tags.map((t) => (
               <li key={t}>
                 <Link
                   href={`/search?${new URLSearchParams({ q: t })}`}
-                  className="block rounded-full border border-ax-border px-3 py-1 text-xs text-ax-silver hover:border-ax-silver hover:text-ax-white"
+                  className="block rounded-full bg-ax-dark px-3.5 py-1.5 text-xs capitalize text-ax-white/90 hover:bg-ax-border"
                 >
                   {t}
                 </Link>

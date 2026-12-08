@@ -4,6 +4,10 @@ import clsx from "clsx";
 import { CREATOR_ROLES, ROLE_LABELS } from "@/lib/types";
 import { CREATOR_SORTS, listCreators, parseCreatorParams, type CreatorParams } from "@/lib/creators/queries";
 import { CreatorCard } from "@/components/creators/CreatorCard";
+import { Avatar } from "@/components/profile/Avatar";
+import { FollowButton } from "@/components/showcase/FollowButton";
+import { VerifiedBadge } from "@/components/showcase/Showcase";
+import { showcaseCreator } from "@/lib/seed/showcase";
 
 export const metadata: Metadata = { title: "Creators", description: "Producers, engineers, sound designers, composers, and session players on AUXDROP." };
 export const dynamic = "force-dynamic";
@@ -37,6 +41,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
   ]);
   const all = everyone ?? creators;
   // Real locations from creator profiles, most common first.
+  const top = [...all].filter((c) => c.projectCount > 0).sort((a, b) => b.projectCount - a.projectCount).slice(0, 4);
   const locationCounts = new Map<string, number>();
   for (const c of all) if (c.location) locationCounts.set(c.location, (locationCounts.get(c.location) ?? 0) + 1);
   const locations = [...locationCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([l]) => l);
@@ -45,8 +50,8 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
     <main className="mx-auto grid max-w-[1600px] gap-6 px-4 pb-28 pt-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Discover creators</h1>
-        <p className="mt-1 text-sm text-ax-silver">Find producers and music professionals by their work and specialties.</p>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Creators Directory</h1>
+        <p className="mt-1 text-sm text-ax-silver sm:text-base">Discover music artists, beatmakers, sound designers, and mixing engineers.</p>
       </header>
       <div className="flex flex-col gap-3">
         <nav aria-label="Creator sort" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -103,7 +108,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
       )}
 
       {creators.length > 0 ? (
-        <section aria-label="Creators" data-testid="creator-grid" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+        <section aria-label="Creators" data-testid="creator-grid" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           {creators.map((c) => <CreatorCard key={c.id} creator={c} />)}
         </section>
       ) : (
@@ -115,9 +120,29 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
       </div>
 
       <aside aria-label="Browse creators" className="flex flex-col gap-4">
+        {top.length > 0 && (
+          <section aria-labelledby="top-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
+            <h2 id="top-h" className="font-display text-base font-semibold">Top Active Creators</h2>
+            <ul className="mt-2 flex flex-col">
+              {top.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 py-2">
+                  <Avatar url={c.avatarUrl} username={c.username} name={c.displayName} size={44} />
+                  <Link href={`/u/${c.username}`} className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold hover:underline">
+                      {c.displayName}
+                      {showcaseCreator(c.username)?.verified && <VerifiedBadge className="ml-1" />}
+                    </span>
+                    <span className="tabular block text-xs text-ax-silver">{c.projectCount} projects</span>
+                  </Link>
+                  {showcaseCreator(c.username) && <FollowButton variant="pill" />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {locations.length > 0 && (
           <section aria-labelledby="loc-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
-            <h2 id="loc-h" className="font-display text-base font-semibold">Browse by location</h2>
+            <h2 id="loc-h" className="font-display text-base font-semibold">Browse by Location</h2>
             <ul className="mt-3 flex flex-wrap gap-2">
               {locations.map((l) => (
                 <li key={l}>
@@ -134,7 +159,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
           </section>
         )}
         <section aria-labelledby="roles-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
-          <h2 id="roles-h" className="font-display text-base font-semibold">Creator roles</h2>
+          <h2 id="roles-h" className="font-display text-base font-semibold">Creator Roles</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {CREATOR_ROLES.map((r) => (
               <li key={r}>

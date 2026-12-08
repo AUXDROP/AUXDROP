@@ -37,6 +37,7 @@ test.describe("/creators", () => {
     const user = await signUp(page, "/account/profile");
     const loc = `Testville ${user.username.slice(-5)}`;
     await page.getByLabel("Display name").fill(`${user.displayName} Beats`);
+    await expect(page.getByTestId("preview-name")).toHaveText(`${user.displayName} Beats`);
     await page.getByLabel("Bio").fill("Lo-fi producer and mix engineer.");
     await page.getByLabel("Location").fill(loc);
     await page.getByText("Producer", { exact: true }).click();
@@ -60,7 +61,7 @@ test.describe("/creators", () => {
     // Shows up in the directory with the new role + location.
     await page.goto(`/creators?role=mixing_engineer&location=${encodeURIComponent(loc)}`);
     await expect(page.getByTestId("creator-card")).toHaveCount(1);
-    await expect(page.getByTestId("creator-card")).toContainText(user.username);
+    await expect(page.getByTestId("creator-card")).toContainText(`${user.displayName} Beats`);
 
     // Rejects an http link with a clear message.
     await page.goto("/account/profile");

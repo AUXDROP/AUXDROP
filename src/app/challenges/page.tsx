@@ -7,7 +7,11 @@ import { authUrl } from "@/lib/auth/redirect";
 import { EntryCard } from "@/components/challenges/EntryCard";
 import { challengeStatus } from "@/lib/challenges/status";
 import { CATEGORY_LABELS } from "@/lib/types";
-import { ChallengeCard, ChallengeCover } from "@/components/challenges/ChallengeCard";
+import { ChallengeCard, ChallengeCover, displayEntryCount } from "@/components/challenges/ChallengeCard";
+import { listCreators } from "@/lib/creators/queries";
+import { SHOWCASE_LEADERBOARD, showcaseChallenge } from "@/lib/seed/showcase";
+import { Avatar } from "@/components/profile/Avatar";
+import { FlameIcon, TrophyIcon } from "@/components/showcase/Showcase";
 import { Countdown } from "@/components/challenges/Countdown";
 import { StatusPill } from "@/components/challenges/StatusPill";
 import { FreeBadge } from "@/components/challenges/FreeBadge";
@@ -29,7 +33,11 @@ const STEPS = [
 export default async function ChallengesPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const now = Date.now();
-  const [challenges, user] = await Promise.all([listChallenges(), getCurrentUser()]);
+  const [challenges, user, creators] = await Promise.all([
+    listChallenges(),
+    getCurrentUser(),
+    listCreators({ sort: "projects", role: null, location: "" }),
+  ]);
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "open";
   const myEntries = tab === "mine" && user ? await getEntriesByCreator(user.id) : [];
   const open = challenges.filter((c) => challengeStatus(c, now) === "open");
@@ -39,50 +47,75 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
     upcoming: challenges.filter((c) => challengeStatus(c, now) === "upcoming"),
     past: challenges.filter((c) => challengeStatus(c, now) === "closed"),
   };
-  const tabLabels: Record<Tab, string> = { open: "Open", upcoming: "Upcoming", past: "Past", mine: "My entries" };
+  const spotSeries = spotlight ? showcaseChallenge(spotlight.slug)?.series : undefined;
+  const leaders = SHOWCASE_LEADERBOARD.flatMap((l) => {
+    const c = creators.find((x) => x.username === l.username);
+    return c ? [{ ...l, creator: c }] : [];
+  });
+  const winning = byStatus.past.find((c) => showcaseChallenge(c.slug)?.winner);
+  const winner = winning ? creators.find((c) => c.username === showcaseChallenge(winning.slug)?.winner) : undefined;
+  const tabLabels: Record<Tab, string> = { open: "Open Challenges", upcoming: "Upcoming", past: "Past Challenges", mine: "My Entries" };
   const listed = tab === "mine" ? [] : byStatus[tab];
 
   return (
     <main className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 pb-28 pt-6 sm:px-6">
       <header>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Free creative challenges</h1>
-        <p className="mt-1 max-w-2xl text-sm text-ax-silver">
-          Prompts to push your craft and grow your portfolio. Entry is free, and eligible entries can join your permanent portfolio.
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Challenges</h1>
+        <p className="mt-1 max-w-2xl text-sm text-ax-silver sm:text-base">
+          Time-boxed music challenges. Push your craft, earn recognition, and build your catalog. Free to enter.
         </p>
       </header>
 
       {spotlight ? (
-        <section aria-label="Spotlight challenge" data-testid="challenge-spotlight" className="grid overflow-hidden rounded-2xl border border-ax-border bg-[radial-gradient(ellipse_at_90%_20%,rgb(124_58_237/0.35),transparent_50%),linear-gradient(110deg,#18181b,#111216)] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div className="relative aspect-[16/9] md:aspect-auto md:min-h-[260px]">
-            <ChallengeCover challenge={spotlight} sizes="(min-width: 768px) 40vw, 100vw" priority />
+        <section
+          aria-label="Spotlight challenge"
+          data-testid="challenge-spotlight"
+          className="relative isolate overflow-hidden rounded-2xl border border-ax-electric/50 bg-[#120d1c] shadow-[0_0_40px_rgb(124_58_237/0.25)]"
+        >
+          <div className="absolute inset-y-0 right-0 -z-20 w-full md:w-[58%]">
+            <ChallengeCover challenge={spotlight} sizes="(min-width: 768px) 60vw, 100vw" priority />
           </div>
-          <div className="flex flex-col gap-4 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ax-muted">
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#120d1c] via-[#120d1c]/90 to-[#120d1c]/10 md:via-[#120d1c]/80" />
+          <div className="flex max-w-2xl flex-col gap-4 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ax-silver">
               <FreeBadge />
               <StatusPill status={challengeStatus(spotlight, now)} />
               <span>{CATEGORY_LABELS[spotlight.category]}</span>
             </div>
             <div>
-              <h2 className="font-display text-3xl font-bold tracking-tight">{spotlight.title}</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ax-silver">{spotlight.prompt}</p>
+              {spotSeries && (
+                <p className="font-display text-sm font-bold uppercase tracking-wide text-[#c084fc] sm:text-base">{spotSeries}:</p>
+              )}
+              <h2 className="font-display text-3xl font-bold uppercase tracking-tight sm:text-[2.6rem] sm:leading-[1.05]">{spotlight.title}</h2>
             </div>
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <Countdown
+                boxes
                 target={challengeStatus(spotlight, now) === "upcoming" ? spotlight.startsAt : spotlight.endsAt}
                 serverNow={now}
-                label={challengeStatus(spotlight, now) === "upcoming" ? "Opens in" : "Closes in"}
+                label={challengeStatus(spotlight, now) === "upcoming" ? "Opens in" : "Ends in"}
               />
-              <p className="flex flex-col gap-0.5">
-                <span className="text-xs uppercase tracking-wide text-ax-muted">Entries</span>
-                <span className="tabular font-display text-2xl font-bold" data-testid="spotlight-entry-count">{spotlight.entryCount}</span>
+              <p className="text-sm text-ax-silver">
+                Entry Count:{" "}
+                <span className="tabular font-bold text-ax-white" data-testid="spotlight-entry-count">{displayEntryCount(spotlight)}</span>{" "}
+                <span className="font-bold text-ax-white">Creators</span>
               </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
               <Link
                 href={`/challenges/${spotlight.slug}`}
-                className="ml-auto rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90"
+                className="rounded-lg bg-ax-signal px-5 py-2.5 text-sm font-bold uppercase tracking-wide shadow-[0_0_24px_rgb(255_59_48/0.4)] hover:bg-ax-signal/90"
               >
                 {challengeStatus(spotlight, now) === "open" ? "Enter challenge" : "View challenge"}
               </Link>
+              <Link
+                href={`/challenges/${spotlight.slug}#entries`}
+                className="rounded-lg border border-ax-silver/40 bg-ax-black/40 px-5 py-2.5 text-sm font-semibold hover:border-ax-white"
+              >
+                Listen to Entries
+              </Link>
             </div>
+            <p className="max-w-xl text-sm leading-relaxed text-ax-white/80">{spotlight.prompt}</p>
           </div>
         </section>
       ) : (
@@ -148,8 +181,58 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
         </div>
 
         <aside aria-label="About challenges" className="flex flex-col gap-4">
+          {leaders.length > 0 && (
+            <section aria-labelledby="lead-h" className="rounded-xl border border-ax-border bg-ax-surface p-5" data-testid="challenge-leaderboard">
+              <h2 id="lead-h" className="font-display text-base font-semibold">Challenge Leaderboard</h2>
+              <p className="mt-0.5 text-xs text-ax-silver">Top-voted creators across recent challenges.</p>
+              <ol className="mt-3 flex flex-col gap-1">
+                {leaders.map((l, i) => (
+                  <li key={l.username} className="flex items-center gap-3 py-1.5">
+                    <span
+                      className={clsx(
+                        "tabular grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold",
+                        i === 0 ? "bg-[#F59E0B] text-ax-black" : i === 1 ? "bg-ax-silver text-ax-black" : i === 2 ? "bg-[#b4693c] text-ax-white" : "text-ax-silver",
+                      )}
+                    >
+                      {i + 1}
+                    </span>
+                    <Avatar url={l.creator.avatarUrl} username={l.username} name={l.creator.displayName} size={40} />
+                    <Link href={`/u/${l.username}`} className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold hover:underline">{l.creator.displayName}</span>
+                      <span className="tabular block text-xs text-ax-silver">{l.creator.projectCount} projects</span>
+                    </Link>
+                    <span className="tabular flex items-center gap-1 text-sm font-semibold">
+                      {l.streak ? <FlameIcon className="text-ax-signal" /> : <TrophyIcon className="text-[#F59E0B]" />}
+                      {l.wins}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {winning && winner && (
+            <section aria-labelledby="win-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
+              <h2 id="win-h" className="font-display text-base font-semibold">Recent Winning Entry</h2>
+              <Link href={`/challenges/${winning.slug}`} className="mt-3 flex items-center gap-3">
+                <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+                  <ChallengeCover challenge={winning} sizes="56px" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{winning.title}</span>
+                  <span className="block truncate text-xs text-ax-silver">by {winner.displayName}</span>
+                </span>
+                <span aria-hidden className="text-ax-white">▶</span>
+              </Link>
+              <div className="mt-3 h-1 overflow-hidden rounded-full bg-ax-border">
+                <div className="h-full w-1/3 rounded-full bg-ax-electric" />
+              </div>
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-ax-silver">
+                <TrophyIcon className="text-[#F59E0B]" /> 1st Place • {showcaseChallenge(winning.slug)?.series}
+              </p>
+            </section>
+          )}
           <section aria-labelledby="how-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
-            <h2 id="how-h" className="font-display text-base font-semibold">How challenges work</h2>
+            <h2 id="how-h" className="font-display text-base font-semibold">How Challenges Work</h2>
             <ol className="mt-3 flex flex-col gap-2 text-sm text-ax-silver">
               {STEPS.map((step, i) => (
                 <li key={step} className="flex gap-2.5">

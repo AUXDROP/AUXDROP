@@ -11,9 +11,10 @@ import { writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sceneSvg, SEED_SCENES } from "./seed-art.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath } =
+const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS } =
   await import(path.join(root, "src/lib/seed/data.ts"));
 // Existing audio is kept (encoder output can differ between ffmpeg builds); pass --force to rebuild it.
 const FORCE = process.argv.includes("--force");
@@ -118,22 +119,12 @@ for (const e of SEED_CHALLENGE_ENTRIES) {
 }
 
 // ---------- artwork ----------
-function coverSvg(key, palette) {
-  const rnd = seeded(hash(key));
-  const [c1, c2] = palette;
-  const bars = Array.from({ length: 24 }, (_, i) => {
-    const h = 40 + rnd() * 260;
-    return `<rect x="${60 + i * 20}" y="${300 - h / 2}" width="10" height="${h.toFixed(0)}" rx="5" fill="#F7F7F5" opacity="${(0.25 + rnd() * 0.6).toFixed(2)}"/>`;
-  }).join("");
-  const cx = (150 + rnd() * 300).toFixed(0), cy = (150 + rnd() * 300).toFixed(0);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
-<radialGradient id="r" cx="${cx}" cy="${cy}" r="320" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7F7F5" stop-opacity="0.18"/><stop offset="1" stop-color="#F7F7F5" stop-opacity="0"/></radialGradient></defs>
-<rect width="600" height="600" fill="url(#g)"/><rect width="600" height="600" fill="url(#r)"/>${bars}</svg>\n`;
-  return svg;
-}
-for (const p of SEED_PROJECTS) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
-for (const c of SEED_CHALLENGES) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
+// JPG covers (cropped from the UI mockups) are committed; illustrated SVG scenes fill the rest.
+const coverSvg = (key, palette) => sceneSvg(key, palette, SEED_SCENES[key.replace(/^challenge-/, "")] ?? "nebula");
+for (const p of SEED_PROJECTS) if (!SEED_PHOTO_COVERS.has(p.slug)) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
+for (const c of SEED_CHALLENGES)
+  if (!SEED_PHOTO_COVERS.has(`challenge-${c.slug}`)) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
+if (process.argv.includes("--art-only")) process.exit(0);
 
 // ---------- supabase/seed.sql ----------
 const q = (v) => (v === null || v === undefined ? "null" : `'${String(v).replace(/'/g, "''")}'`);
@@ -161,7 +152,7 @@ for (const c of SEED_CREATORS) {
 for (const p of SEED_PROJECTS) {
   lines.push(
     `insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)`,
-    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${p.bpm}, ${q(p.aiDisclosure)}, ${q(`/seed/art/${p.slug}.svg`)}, ${p.playsCount}, ${q(p.createdAt)})`,
+    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${p.bpm}, ${q(p.aiDisclosure)}, ${q(seedCoverPath(p.slug))}, ${p.playsCount}, ${q(p.createdAt)})`,
     `on conflict (id) do nothing;`,
   );
   p.audio.forEach((a) => {

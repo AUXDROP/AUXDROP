@@ -9,6 +9,12 @@ import { AiBadge } from "@/components/projects/AiBadge";
 import { ProjectCard, skipOptimizer, toPlayableTrack } from "@/components/projects/ProjectCard";
 import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
 import { ReportButton } from "@/components/moderation/ReportButton";
+import { Avatar } from "@/components/profile/Avatar";
+import { formatDuration } from "@/lib/validation/audio";
+import { compactNumber, showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
+import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
+import { FollowButton } from "@/components/showcase/FollowButton";
+import { LikeButton } from "@/components/showcase/LikeButton";
 
 type Params = Promise<{ slug: string }>;
 
@@ -28,76 +34,163 @@ export default async function ProjectPage({ params }: { params: Params }) {
   const portfolio = await getCreatorPortfolio(project.creator.username);
   const more = (portfolio?.projects ?? []).filter((p) => p.id !== project.id).slice(0, 4);
   const track = toPlayableTrack(project);
+  const creator = portfolio?.profile;
+  const projectCount = portfolio?.projects.length ?? 0;
+  const primary = track.sources[0];
+  const stats = showcaseProjectStats(project.id);
+  const showcase = showcaseCreator(project.creator.username);
+  const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
 
   return (
-    <main className="mx-auto max-w-[1200px] px-4 pb-32 pt-6 sm:px-6" data-testid="project-detail">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-ax-border bg-ax-dark">
-          <Image
-            src={project.coverImageUrl}
-            alt={`Artwork for ${project.title}`}
-            fill
-            priority
-            sizes="(min-width: 1024px) 720px, 100vw"
-            className="object-cover"
-            unoptimized={skipOptimizer(project.coverImageUrl)}
-          />
-        </div>
+    <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-5 sm:px-6" data-testid="project-detail">
+      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-ax-muted">
+        <Link href="/projects" className="hover:text-ax-white">Projects</Link> <span aria-hidden>/</span>{" "}
+        <Link href={`/projects?category=${project.category}`} className="hover:text-ax-white">{CATEGORY_LABELS[project.category]}</Link>{" "}
+        <span aria-hidden>/</span> <span className="text-ax-white">{project.title}</span>
+      </nav>
 
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ax-muted">{CATEGORY_LABELS[project.category]}</p>
-            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight">{project.title}</h1>
-            <p className="text-sm text-ax-silver">
-              by{" "}
-              <Link href={`/u/${project.creator.username}`} className="font-semibold text-ax-white hover:underline" data-testid="creator-link">
-                {project.creator.displayName}
-              </Link>
-              {project.creator.roles[0] && <> · {ROLE_LABELS[project.creator.roles[0]]}</>}
-            </p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl sm:aspect-[2/1] border border-ax-border bg-ax-dark">
+            <Image
+              src={project.coverImageUrl}
+              alt={`Artwork for ${project.title}`}
+              fill
+              priority
+              sizes="(min-width: 1024px) 900px, 100vw"
+              className="object-cover"
+              unoptimized={skipOptimizer(project.coverImageUrl)}
+            />
+            <div className="absolute inset-x-3 bottom-3 rounded-lg border border-white/10 bg-ax-black/60 px-4 py-3 backdrop-blur-md sm:inset-x-4 sm:bottom-4">
+              <h1 className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{project.title}</h1>
+              <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-ax-white/80 sm:text-sm">
+                <span>{CATEGORY_LABELS[project.category]}</span>
+                {primary && <span className="tabular">· {formatDuration(primary.durationSeconds)}</span>}
+                {project.bpm !== null && (
+                  <span>
+                    · <span className="tabular" data-testid="project-bpm">{project.bpm} BPM</span>
+                  </span>
+                )}
+              </p>
+            </div>
           </div>
 
           <ProjectPlayer track={track} />
 
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-md border border-ax-border p-3">
-              <dt className="text-xs text-ax-muted">AI disclosure</dt>
-              <dd className="mt-1"><AiBadge value={project.aiDisclosure} /></dd>
-            </div>
-            {project.bpm !== null && (
-              <div className="rounded-md border border-ax-border p-3">
-                <dt className="text-xs text-ax-muted">Tempo</dt>
-                <dd className="tabular mt-1 font-semibold" data-testid="project-bpm">{project.bpm} BPM</dd>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {stats && (
+              <>
+                <LikeButton count={stats.likes} />
+                <StatRow stats={stats} className="mr-auto px-2 text-sm" />
+              </>
             )}
-            {project.daw && (
-              <div className="col-span-2 rounded-md border border-ax-border p-3">
-                <dt className="text-xs text-ax-muted">DAW</dt>
-                <dd className="mt-1 font-semibold" data-testid="project-daw">{project.daw}</dd>
-              </div>
-            )}
-          </dl>
+            <CopyLinkButton path={`/projects/${project.slug}`} label="Share project" />
+            <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} />
+          </div>
 
-          {project.genres.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
-              {project.genres.map((g) => (
-                <li key={g}>
-                  <Link href={`/search?${new URLSearchParams({ q: g })}`} className="block rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver hover:border-ax-silver hover:text-ax-white">
-                    {g}
+          {(project.description || project.productionNotes) && (
+            <section aria-label="About this project" className="flex flex-col gap-5 rounded-xl border border-ax-border bg-ax-dark p-5">
+              {project.description && (
+                <div>
+                  <h2 id="about-h" className="font-display mb-1.5 text-lg font-semibold">Track overview</h2>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-description">{project.description}</p>
+                </div>
+              )}
+              {project.productionNotes && (
+                <div>
+                  <h2 id="notes-h" className="font-display mb-1.5 text-lg font-semibold">Production notes</h2>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-notes">{project.productionNotes}</p>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        <aside aria-label="Project details" className="flex flex-col gap-4">
+          <section aria-label="Creator" className={panel}>
+            <div className="flex items-center gap-3">
+              <Avatar url={creator?.avatarUrl ?? null} name={project.creator.displayName} size={64} username={project.creator.username} />
+              <div className="min-w-0">
+                <p className="font-display truncate text-lg font-semibold">
+                  <Link href={`/u/${project.creator.username}`} className="hover:underline" data-testid="creator-link">
+                    {project.creator.displayName}
                   </Link>
-                </li>
-              ))}
-            </ul>
+                  {showcase?.verified && <VerifiedBadge className="ml-1.5 h-4 w-4" />}
+                </p>
+                <p className="truncate text-xs text-ax-silver">
+                  {project.creator.roles.map((r) => ROLE_LABELS[r]).slice(0, 2).join(" · ")}
+                  {creator?.location && <> · {creator.location}</>}
+                </p>
+                <p className="text-xs text-ax-muted">
+                  <span className="tabular text-ax-white">{projectCount}</span> {projectCount === 1 ? "project" : "projects"}
+                  {showcase && (
+                    <>
+                      {" "}• <span className="tabular text-ax-white">{compactNumber(showcase.followers)}</span> followers
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {showcase ? (
+                <FollowButton />
+              ) : (
+                <Link
+                  href={`/u/${project.creator.username}`}
+                  className="rounded-lg bg-ax-signal px-4 py-2 text-center text-sm font-semibold hover:bg-ax-signal/90"
+                >
+                  View portfolio
+                </Link>
+              )}
+              <Link
+                href={`/u/${project.creator.username}#links`}
+                className="rounded-lg border border-ax-border px-4 py-2 text-center text-sm font-semibold hover:border-ax-silver"
+              >
+                ✉ Message
+              </Link>
+            </div>
+          </section>
+
+          {project.credits.length > 0 && (
+            <section aria-labelledby="credits-h" className={panel}>
+              <h2 id="credits-h" className="font-display mb-2 text-base font-semibold">Track Credits &amp; Collaboration</h2>
+              <ul className="flex flex-col gap-1.5" data-testid="credits">
+                {project.credits.map((c, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-ax-silver">{c.roleLabel}</span>
+                    {c.creditedUsername ? (
+                      <Link href={`/u/${c.creditedUsername}`} className="font-semibold hover:underline">{c.creditedName}</Link>
+                    ) : (
+                      <span className="font-semibold">{c.creditedName}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
+          {project.daw && (
+            <section aria-labelledby="gear-h" className={panel}>
+              <h2 id="gear-h" className="font-display mb-2 text-base font-semibold">Production Gear &amp; DAW Tags</h2>
+              <p className="text-sm text-ax-silver">
+                DAW: <span className="font-semibold text-ax-white" data-testid="project-daw">{project.daw}</span>
+              </p>
+            </section>
+          )}
+
+          <section aria-label="AI disclosure" className={`${panel} flex items-center justify-between gap-3`}>
+            <p className="text-sm text-ax-silver">AI disclosure</p>
+            <AiBadge value={project.aiDisclosure} />
+          </section>
+
           {project.externalLinks.length > 0 && (
-            <section aria-labelledby="links-h">
-              <h2 id="links-h" className="mb-2 text-xs font-semibold uppercase tracking-wider text-ax-muted">Listen elsewhere</h2>
+            <section aria-labelledby="links-h" className={panel}>
+              <h2 id="links-h" className="font-display mb-2 text-base font-semibold">Listen elsewhere</h2>
               <ul className="flex flex-wrap gap-2">
                 {project.externalLinks.map((l) => (
                   <li key={l.url}>
                     <a href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc"
-                      className="inline-block rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
+                      className="inline-block rounded-full border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
                       {l.label} ↗
                     </a>
                   </li>
@@ -106,45 +199,21 @@ export default async function ProjectPage({ params }: { params: Params }) {
             </section>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <CopyLinkButton path={`/projects/${project.slug}`} label="Share project" />
-            <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex flex-col gap-8">
-          {project.description && (
-            <section aria-labelledby="about-h">
-              <h2 id="about-h" className="font-display mb-2 text-lg font-semibold">About</h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-description">{project.description}</p>
+          {project.genres.length > 0 && (
+            <section aria-labelledby="tags-h" className={panel}>
+              <h2 id="tags-h" className="font-display mb-2 text-base font-semibold">Tags</h2>
+              <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+                {project.genres.map((g) => (
+                  <li key={g}>
+                    <Link href={`/search?${new URLSearchParams({ q: g })}`} className="block rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver hover:border-ax-silver hover:text-ax-white">
+                      {g}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
-          {project.productionNotes && (
-            <section aria-labelledby="notes-h">
-              <h2 id="notes-h" className="font-display mb-2 text-lg font-semibold">Production notes</h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-notes">{project.productionNotes}</p>
-            </section>
-          )}
-        </div>
-        {project.credits.length > 0 && (
-          <section aria-labelledby="credits-h">
-            <h2 id="credits-h" className="font-display mb-2 text-lg font-semibold">Credits</h2>
-            <ul className="divide-y divide-ax-border rounded-lg border border-ax-border" data-testid="credits">
-              {project.credits.map((c, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                  {c.creditedUsername ? (
-                    <Link href={`/u/${c.creditedUsername}`} className="font-semibold hover:underline">{c.creditedName}</Link>
-                  ) : (
-                    <span className="font-semibold">{c.creditedName}</span>
-                  )}
-                  <span className="text-ax-silver">{c.roleLabel}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        </aside>
       </div>
 
       {more.length > 0 && (

@@ -6,11 +6,12 @@ import { formatDuration } from "@/lib/validation/audio";
 import { hasComparison, orderedSources } from "@/lib/projects/explore";
 import { PlayButton } from "./PlayButton";
 import { AiBadge } from "./AiBadge";
+import { Avatar } from "@/components/profile/Avatar";
+import { showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
+import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
 
-/** SVG seed art and local-demo uploads (same-origin API route) bypass the image optimizer. */
-export function skipOptimizer(url: string): boolean {
-  return url.endsWith(".svg") || url.startsWith("/api/");
-}
+import { skipOptimizer } from "@/lib/image";
+export { skipOptimizer };
 
 export function toPlayableTrack(p: ExploreProject): PlayableTrack {
   return {
@@ -27,6 +28,8 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
   const track = toPlayableTrack(project);
   const primary = track.sources[0];
   const ab = hasComparison(project.audio);
+  const stats = showcaseProjectStats(project.id);
+  const showcase = showcaseCreator(project.creator.username);
 
   return (
     <article
@@ -45,48 +48,52 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
           priority={priority}
           unoptimized={skipOptimizer(project.coverImageUrl)}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-ax-black/80 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ax-black via-ax-black/30 to-transparent" />
         <PlayButton track={track} variant="overlay" className="absolute right-3 top-3 z-10" />
         {ab && (
           <span className="absolute left-3 top-3 rounded bg-ax-black/80 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-ax-white">
             A/B
           </span>
         )}
-        {primary && (
-          <span className="tabular absolute bottom-3 right-3 rounded bg-ax-black/70 px-1.5 py-0.5 text-xs text-ax-white">
-            {formatDuration(primary.durationSeconds)}
-          </span>
-        )}
+        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-3.5">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display line-clamp-1 text-lg font-bold leading-snug text-ax-white drop-shadow">
+              <Link href={`/projects/${project.slug}`} className="hover:underline" data-testid="project-link">
+                {project.title}
+              </Link>
+            </h2>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-ax-white/85">
+              <Avatar url={null} username={project.creator.username} name={project.creator.displayName} size={18} className="!border-0 !shadow-none" />
+              <Link href={`/u/${project.creator.username}`} className="font-medium hover:underline">
+                {project.creator.displayName}
+              </Link>
+              {showcase?.verified && <VerifiedBadge className="ml-1" />}
+              {project.creator.roles[0] && <span className="truncate text-ax-white/60"> · {ROLE_LABELS[project.creator.roles[0]]}</span>}
+            </p>
+            {project.genres.length > 0 && (
+              <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Tags">
+                {project.genres.slice(0, 3).map((g) => (
+                  <li key={g} className="rounded-full bg-ax-black/60 px-2 py-0.5 text-[11px] text-ax-white/90 backdrop-blur">
+                    {g}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {primary && <span className="tabular shrink-0 text-xs font-medium text-ax-white/90">{formatDuration(primary.durationSeconds)}</span>}
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3.5">
-        <div className="min-w-0">
-          <h2 className="font-display line-clamp-1 text-base font-semibold leading-snug text-ax-white">
-            <Link href={`/projects/${project.slug}`} className="hover:underline" data-testid="project-link">
-              {project.title}
-            </Link>
-          </h2>
-          <p className="line-clamp-1 text-sm text-ax-silver">
-            <Link href={`/u/${project.creator.username}`} className="text-ax-white/90 hover:underline">
-              {project.creator.displayName}
-            </Link>
-            {project.creator.roles[0] && <span> · {ROLE_LABELS[project.creator.roles[0]]}</span>}
-          </p>
-        </div>
-        {project.genres.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
-            {project.genres.slice(0, 3).map((g) => (
-              <li key={g} className="rounded-full bg-ax-border/70 px-2 py-0.5 text-[11px] text-ax-white/85">
-                {g}
-              </li>
-            ))}
-          </ul>
+      <div className="flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 text-xs">
+        {stats ? (
+          <StatRow stats={stats} />
+        ) : (
+          <>
+            <span className="truncate text-ax-silver">{CATEGORY_LABELS[project.category]}</span>
+            {project.bpm !== null && <span className="tabular shrink-0 text-ax-muted">· {project.bpm} BPM</span>}
+          </>
         )}
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
-          <span className="text-ax-muted">{CATEGORY_LABELS[project.category]}</span>
-          {project.bpm !== null && <span className="tabular text-ax-muted">· {project.bpm} BPM</span>}
-          <AiBadge value={project.aiDisclosure} className="ml-auto" />
-        </div>
+        <AiBadge value={project.aiDisclosure} className="ml-auto shrink-0" />
       </div>
     </article>
   );
