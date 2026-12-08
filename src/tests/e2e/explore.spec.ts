@@ -17,10 +17,10 @@ test.describe("Explore", () => {
     await expect(filters).toBeVisible();
     await expect(seedCards(page)).toHaveCount(10);
 
-    // First row of cards is above the fold.
+    // The first row of cards starts within the first screen.
     const firstCard = await page.getByTestId("project-card").first().boundingBox();
     const viewport = page.viewportSize()!;
-    expect(firstCard!.y).toBeLessThan(viewport.height * 0.5);
+    expect(firstCard!.y).toBeLessThan(viewport.height);
 
     await expect(page.getByTestId("explore-intro")).toContainText("A home for music creators.");
 
@@ -120,7 +120,7 @@ test.describe("Explore", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     const rail = page.getByTestId("explore-rail");
-    await expect(rail.getByRole("heading", { name: "Featured creators" })).toBeVisible();
+    await expect(rail.getByRole("heading", { name: "Featured Creators" })).toBeVisible();
     await expect(rail.getByTestId("free-badge")).toHaveText("FREE");
     await rail.getByRole("link", { name: "View challenge →" }).click();
     await expect(page).toHaveURL(/\/challenges\/[a-z0-9-]+$/);

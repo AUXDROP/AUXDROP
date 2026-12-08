@@ -11,6 +11,10 @@ import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
 import { ReportButton } from "@/components/moderation/ReportButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { formatDuration } from "@/lib/validation/audio";
+import { compactNumber, showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
+import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
+import { FollowButton } from "@/components/showcase/FollowButton";
+import { LikeButton } from "@/components/showcase/LikeButton";
 
 type Params = Promise<{ slug: string }>;
 
@@ -33,6 +37,8 @@ export default async function ProjectPage({ params }: { params: Params }) {
   const creator = portfolio?.profile;
   const projectCount = portfolio?.projects.length ?? 0;
   const primary = track.sources[0];
+  const stats = showcaseProjectStats(project.id);
+  const showcase = showcaseCreator(project.creator.username);
   const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
 
   return (
@@ -45,7 +51,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-ax-border bg-ax-dark">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl sm:aspect-[2/1] border border-ax-border bg-ax-dark">
             <Image
               src={project.coverImageUrl}
               alt={`Artwork for ${project.title}`}
@@ -72,6 +78,12 @@ export default async function ProjectPage({ params }: { params: Params }) {
           <ProjectPlayer track={track} />
 
           <div className="flex flex-wrap items-center gap-2">
+            {stats && (
+              <>
+                <LikeButton count={stats.likes} />
+                <StatRow stats={stats} className="mr-auto px-2 text-sm" />
+              </>
+            )}
             <CopyLinkButton path={`/projects/${project.slug}`} label="Share project" />
             <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} />
           </div>
@@ -97,12 +109,13 @@ export default async function ProjectPage({ params }: { params: Params }) {
         <aside aria-label="Project details" className="flex flex-col gap-4">
           <section aria-label="Creator" className={panel}>
             <div className="flex items-center gap-3">
-              <Avatar url={creator?.avatarUrl ?? null} name={project.creator.displayName} size={64} />
+              <Avatar url={creator?.avatarUrl ?? null} name={project.creator.displayName} size={64} username={project.creator.username} />
               <div className="min-w-0">
                 <p className="font-display truncate text-lg font-semibold">
                   <Link href={`/u/${project.creator.username}`} className="hover:underline" data-testid="creator-link">
                     {project.creator.displayName}
                   </Link>
+                  {showcase?.verified && <VerifiedBadge className="ml-1.5 h-4 w-4" />}
                 </p>
                 <p className="truncate text-xs text-ax-silver">
                   {project.creator.roles.map((r) => ROLE_LABELS[r]).slice(0, 2).join(" · ")}
@@ -110,20 +123,37 @@ export default async function ProjectPage({ params }: { params: Params }) {
                 </p>
                 <p className="text-xs text-ax-muted">
                   <span className="tabular text-ax-white">{projectCount}</span> {projectCount === 1 ? "project" : "projects"}
+                  {showcase && (
+                    <>
+                      {" "}• <span className="tabular text-ax-white">{compactNumber(showcase.followers)}</span> followers
+                    </>
+                  )}
                 </p>
               </div>
             </div>
-            <Link
-              href={`/u/${project.creator.username}`}
-              className="mt-4 block rounded-full bg-ax-signal px-4 py-2 text-center text-sm font-semibold hover:bg-ax-signal/90"
-            >
-              View portfolio
-            </Link>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {showcase ? (
+                <FollowButton />
+              ) : (
+                <Link
+                  href={`/u/${project.creator.username}`}
+                  className="rounded-lg bg-ax-signal px-4 py-2 text-center text-sm font-semibold hover:bg-ax-signal/90"
+                >
+                  View portfolio
+                </Link>
+              )}
+              <Link
+                href={`/u/${project.creator.username}#links`}
+                className="rounded-lg border border-ax-border px-4 py-2 text-center text-sm font-semibold hover:border-ax-silver"
+              >
+                ✉ Message
+              </Link>
+            </div>
           </section>
 
           {project.credits.length > 0 && (
             <section aria-labelledby="credits-h" className={panel}>
-              <h2 id="credits-h" className="font-display mb-2 text-base font-semibold">Credits &amp; collaboration</h2>
+              <h2 id="credits-h" className="font-display mb-2 text-base font-semibold">Track Credits &amp; Collaboration</h2>
               <ul className="flex flex-col gap-1.5" data-testid="credits">
                 {project.credits.map((c, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
@@ -141,7 +171,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
           {project.daw && (
             <section aria-labelledby="gear-h" className={panel}>
-              <h2 id="gear-h" className="font-display mb-2 text-base font-semibold">Production setup</h2>
+              <h2 id="gear-h" className="font-display mb-2 text-base font-semibold">Production Gear &amp; DAW Tags</h2>
               <p className="text-sm text-ax-silver">
                 DAW: <span className="font-semibold text-ax-white" data-testid="project-daw">{project.daw}</span>
               </p>

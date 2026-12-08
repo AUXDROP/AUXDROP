@@ -1,5 +1,5 @@
 import type { ExploreProject } from "../types";
-import { SEED_CREATORS, SEED_PROJECTS } from "./data";
+import { SEED_CREATORS, SEED_PROJECTS, seedCoverPath } from "./data";
 
 /** Seed data shaped exactly like what the Supabase query returns. */
 export function getSeedExploreProjects(): ExploreProject[] {
@@ -15,7 +15,7 @@ export function getSeedExploreProjects(): ExploreProject[] {
       genres: p.genres,
       bpm: p.bpm,
       aiDisclosure: p.aiDisclosure,
-      coverImageUrl: `/seed/art/${p.slug}.svg`,
+      coverImageUrl: seedCoverPath(p.slug),
       createdAt: p.createdAt,
       playsCount: p.playsCount,
       creator: { id: c.id, username: c.username, displayName: c.displayName, roles: c.roles },

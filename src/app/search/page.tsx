@@ -74,7 +74,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   (h) =>
                     h.kind === "creator" && (
                       <li key={h.creator.id} data-testid="search-creator" className="flex items-center gap-3 rounded-xl border border-ax-border bg-ax-dark p-3 transition-colors hover:border-ax-muted/60">
-                        <Avatar url={h.creator.avatarUrl} name={h.creator.displayName} size={48} />
+                        <Avatar url={h.creator.avatarUrl} name={h.creator.displayName} size={48} username={h.creator.username} />
                         <div className="min-w-0">
                           <Link href={`/u/${h.creator.username}`} className="font-display font-semibold hover:underline">
                             {h.creator.displayName}

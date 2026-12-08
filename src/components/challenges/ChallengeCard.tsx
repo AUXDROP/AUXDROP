@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Challenge } from "@/lib/types";
-import { CATEGORY_LABELS } from "@/lib/types";
-import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
-import { skipOptimizer } from "@/components/projects/ProjectCard";
+import { challengeStatus, countdownParts } from "@/lib/challenges/status";
+import { skipOptimizer } from "@/lib/image";
+import { compactNumber, showcaseChallenge } from "@/lib/seed/showcase";
 import { StatusPill } from "./StatusPill";
 import { FreeBadge } from "./FreeBadge";
 
@@ -23,35 +23,70 @@ export function ChallengeCover({ challenge, sizes, priority }: { challenge: Chal
   );
 }
 
+/** Entries shown for a challenge: real entries, plus the sample showcase total for seed challenges. */
+export function displayEntryCount(c: Challenge): number {
+  return (showcaseChallenge(c.slug)?.entries ?? 0) + c.entryCount;
+}
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function remaining(iso: string, now: number): string {
+  const p = countdownParts(Date.parse(iso), now);
+  return p.days > 0 ? `${p.days}d ${String(p.hours).padStart(2, "0")}h remaining` : `${String(p.hours).padStart(2, "0")}h ${String(p.minutes).padStart(2, "0")}m remaining`;
+}
+
+const KICKER = { open: "Open Challenge", upcoming: "Upcoming Challenge", closed: "Past Challenge" } as const;
+
 /** Compact card for the challenge lists. */
 export function ChallengeCard({ challenge, now }: { challenge: Challenge; now: number }) {
   const status = challengeStatus(challenge, now);
+  const showcase = showcaseChallenge(challenge.slug);
+  const entries = displayEntryCount(challenge);
+  const entriesLabel = (
+    <>
+      <span className="tabular">{entries}</span> {entries === 1 ? "entry" : "entries"}
+    </>
+  );
   return (
-    <article data-testid="challenge-card" data-status={status} className="group flex flex-col overflow-hidden rounded-xl border border-ax-border bg-ax-dark">
+    <article data-testid="challenge-card" data-status={status} className="group flex flex-col overflow-hidden rounded-xl border border-ax-border bg-ax-dark transition-colors hover:border-ax-muted/60">
       <div className="relative aspect-[16/9] overflow-hidden">
         <ChallengeCover challenge={challenge} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
-        <div className="absolute left-3 top-3 flex gap-1.5">
-          <StatusPill status={status} />
-          <FreeBadge className="bg-ax-black/80" />
-        </div>
+        <FreeBadge className="absolute left-3 top-3 bg-ax-black/80" />
+        <StatusPill status={status} className="absolute right-3 top-3" />
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-3">
-        <h3 className="font-display text-[15px] font-semibold leading-snug">
+      <div className="flex flex-1 flex-col gap-1 p-3.5">
+        <p className="text-xs text-ax-silver">{KICKER[status]}</p>
+        <h3 className="font-display text-base font-semibold leading-snug">
           <Link href={`/challenges/${challenge.slug}`} className="hover:underline">
             {challenge.title}
           </Link>
         </h3>
-        <p className="line-clamp-2 text-sm text-ax-silver">{challenge.prompt}</p>
-        <p className="mt-auto flex flex-wrap gap-x-2 pt-1 text-xs text-ax-muted">
-          <span>{CATEGORY_LABELS[challenge.category]}</span>
-          <span>
-            · <span className="tabular">{challenge.entryCount}</span> {challenge.entryCount === 1 ? "entry" : "entries"}
-          </span>
-          <span>
-            · {status === "upcoming" ? "Opens" : status === "open" ? "Closes" : "Closed"}{" "}
-            {formatDeadline(status === "upcoming" ? challenge.startsAt : challenge.endsAt)}
-          </span>
+        <p className="mt-auto flex flex-wrap items-center gap-x-1.5 pt-1 text-xs text-ax-silver">
+          {status === "open" && (
+            <>
+              <span className="tabular">{remaining(challenge.endsAt, now)}</span> • {entriesLabel}
+            </>
+          )}
+          {status === "upcoming" && (
+            <>
+              <span>Starts {shortDate(challenge.startsAt)}</span>
+              {showcase && <span className="w-full pt-1.5 text-ax-muted">👥 {compactNumber(showcase.interested)}+ interested</span>}
+            </>
+          )}
+          {status === "closed" && (
+            <>
+              {showcase?.winner ? <span>🏆 Winner: {showcase.winner}</span> : <span>Closed {shortDate(challenge.endsAt)}</span>} • {entriesLabel}
+            </>
+          )}
         </p>
+        {status === "open" && (
+          <Link
+            href={`/challenges/${challenge.slug}`}
+            className="mt-2 rounded-lg border border-ax-border py-1.5 text-center text-sm font-medium text-ax-white hover:border-ax-silver"
+          >
+            View Rules &amp; Enter
+          </Link>
+        )}
       </div>
     </article>
   );

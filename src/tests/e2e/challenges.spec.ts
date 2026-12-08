@@ -13,7 +13,7 @@ test.describe("/challenges", () => {
     await expect(value).not.toHaveText(first!, { timeout: 3_000 }); // ticks
     await expect(spot.getByTestId("spotlight-entry-count")).toHaveText(/^\d+$/);
 
-    await expect(page.getByRole("heading", { name: "Free creative challenges" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Challenges", exact: true, level: 1 })).toBeVisible();
     await expect(spot.getByTestId("free-badge")).toHaveText("FREE");
     await expect(page.getByTestId("challenge-tab-open")).toHaveAttribute("aria-current", "page");
     await expect(page.locator('[data-testid="challenge-card"][data-status="open"]').first()).toBeVisible();

@@ -9,6 +9,20 @@ import { hasComparison } from "@/lib/projects/explore";
 
 const LETTER: Record<string, string> = { comparison_a: "A", comparison_b: "B" };
 
+/** Decorative waveform shape, stable per track (not decoded from the audio). */
+function waveBars(seed: string, n = 120): number[] {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    const noise = ((h >>> 0) % 1000) / 1000;
+    const env = 0.45 + 0.35 * Math.sin((i / n) * Math.PI * 3.1) ** 2 + 0.2 * Math.sin((i / n) * Math.PI);
+    out.push(Math.max(0.12, Math.min(1, env * (0.55 + 0.45 * noise))));
+  }
+  return out;
+}
+
 /**
  * Prominent player for the project page. Drives the app's single audio
  * engine (no extra <audio>), with an A/B toggle when two versions exist.
@@ -25,8 +39,27 @@ export function ProjectPlayer({ track }: { track: PlayableTrack }) {
   const duration = Number.isFinite(storeDuration) && storeDuration > 0 ? storeDuration : (active?.durationSeconds ?? 0);
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
+  const bars = waveBars(track.id);
+
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-ax-border bg-ax-dark p-4" data-testid="project-player">
+      <div
+        aria-hidden
+        className="flex h-16 cursor-pointer items-center gap-[2px]"
+        onClick={(e) => {
+          if (!isCurrent || !duration) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          seek(((e.clientX - r.left) / r.width) * duration);
+        }}
+      >
+        {bars.map((b, i) => (
+          <span
+            key={i}
+            className={clsx("flex-1 rounded-full", (i / bars.length) * 100 < progress ? "bg-ax-electric" : "bg-ax-signal/70")}
+            style={{ height: `${Math.round(b * 100)}%` }}
+          />
+        ))}
+      </div>
       <div className="flex items-center gap-4">
         <button
           type="button"

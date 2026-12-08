@@ -48,7 +48,7 @@ values ('00000000-0000-4000-a000-000000000006', 'keysforhire', 'Theo Banks', 'Se
 on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'after-hours-tape', 'After Hours Tape', 'Boom bap loop built from a single chopped Rhodes phrase.', 'MPC-style swing at 58%, SP-1200 emulation on drums, tape saturation on the bus.', 'beat_production', array['boom bap', 'lo-fi']::text[], 88, 'Human-Performed', '/seed/art/after-hours-tape.svg', 412, '2026-11-28T18:00:00Z')
+values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'after-hours-tape', 'After Hours Tape', 'Boom bap loop built from a single chopped Rhodes phrase.', 'MPC-style swing at 58%, SP-1200 emulation on drums, tape saturation on the bus.', 'beat_production', array['boom bap', 'lo-fi']::text[], 88, 'Human-Performed', '/seed/art/after-hours-tape.jpg', 412, '2026-11-28T18:00:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000001', 'primary', 'Main Mix', '/seed/audio/after-hours-tape-primary.mp3', 'audio/mpeg', 0, 11)
@@ -58,7 +58,7 @@ select '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000001' and sort_order = 0);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'glass-district-before-after', 'Glass District (Before / After)', 'Mix revision showing rough balance versus the final master.', 'Parallel drum bus, mid/side EQ on the master, -9 LUFS integrated.', 'mixing_mastering', array['electronic', 'pop']::text[], 122, 'Human-Performed', '/seed/art/glass-district-before-after.svg', 655, '2026-12-04T15:30:00Z')
+values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'glass-district-before-after', 'Glass District (Before / After)', 'Mix revision showing rough balance versus the final master.', 'Parallel drum bus, mid/side EQ on the master, -9 LUFS integrated.', 'mixing_mastering', array['electronic', 'pop']::text[], 122, 'Human-Performed', '/seed/art/glass-district-before-after.jpg', 655, '2026-12-04T15:30:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000002', 'comparison_a', 'Rough Mix', '/seed/audio/glass-district-before-after-comparison_a.mp3', 'audio/mpeg', 0, 8)
@@ -74,7 +74,7 @@ select '00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000002' and sort_order = 1);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'reactor-ui-pack', 'Reactor UI Pack', 'Interface blips, confirms, and alarms for a sci-fi HUD.', 'FM layers resampled through granular delay; every sound under 400 ms.', 'sound_design', array['sci-fi', 'ui']::text[], 140, 'Human-Performed', '/seed/art/reactor-ui-pack.svg', 298, '2026-12-02T09:15:00Z')
+values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'reactor-ui-pack', 'Reactor UI Pack', 'Interface blips, confirms, and alarms for a sci-fi HUD.', 'FM layers resampled through granular delay; every sound under 400 ms.', 'sound_design', array['sci-fi', 'ui']::text[], 140, 'Human-Performed', '/seed/art/reactor-ui-pack.jpg', 298, '2026-12-02T09:15:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000003', 'primary', 'Showcase Reel', '/seed/audio/reactor-ui-pack-primary.mp3', 'audio/mpeg', 0, 7)
@@ -84,7 +84,7 @@ select '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000003' and sort_order = 0);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'northern-gate-cue', 'Northern Gate (Cue 3M2)', 'Hybrid orchestral cue for a fantasy game trailer.', 'Low brass stacked with synth sub, room mics blended at 30%.', 'film_game_audio', array['orchestral', 'hybrid']::text[], 96, 'AI-Assisted', '/seed/art/northern-gate-cue.svg', 731, '2026-11-30T21:45:00Z')
+values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'northern-gate-cue', 'Northern Gate (Cue 3M2)', 'Hybrid orchestral cue for a fantasy game trailer.', 'Low brass stacked with synth sub, room mics blended at 30%.', 'film_game_audio', array['orchestral', 'hybrid']::text[], 96, 'AI-Assisted', '/seed/art/northern-gate-cue.jpg', 731, '2026-11-30T21:45:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000004', 'primary', 'Main Mix', '/seed/audio/northern-gate-cue-primary.mp3', 'audio/mpeg', 0, 10)
@@ -110,7 +110,7 @@ select '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000005' and sort_order = 1);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'pocket-bass-session', 'Pocket Bass Session', 'Remote session bass, two takes for the client to compare.', 'P-bass DI into a 1176 clone; flatwound strings.', 'session', array['funk', 'neo-soul']::text[], 102, 'Human-Performed', '/seed/art/pocket-bass-session.svg', 207, '2026-12-01T17:20:00Z')
+values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'pocket-bass-session', 'Pocket Bass Session', 'Remote session bass, two takes for the client to compare.', 'P-bass DI into a 1176 clone; flatwound strings.', 'session', array['funk', 'neo-soul']::text[], 102, 'Human-Performed', '/seed/art/pocket-bass-session.jpg', 207, '2026-12-01T17:20:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000006', 'comparison_a', 'Take 1', '/seed/audio/pocket-bass-session-comparison_a.mp3', 'audio/mpeg', 0, 8)
@@ -123,7 +123,7 @@ select '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000006' and sort_order = 0);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner', 'Synthwave beat with gated drums and arpeggiated bass.', 'Juno-style pads, gated reverb snare, sidechained to the kick.', 'beat_production', array['synthwave', 'electronic']::text[], 118, 'AI-Assisted', '/seed/art/neon-runner.svg', 164, '2026-12-06T08:10:00Z')
+values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner', 'Synthwave beat with gated drums and arpeggiated bass.', 'Juno-style pads, gated reverb snare, sidechained to the kick.', 'beat_production', array['synthwave', 'electronic']::text[], 118, 'AI-Assisted', '/seed/art/neon-runner.jpg', 164, '2026-12-06T08:10:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000007', 'primary', 'Main Mix', '/seed/audio/neon-runner-primary.mp3', 'audio/mpeg', 0, 9)
@@ -153,7 +153,7 @@ select '00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-00000000
 where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000009' and sort_order = 0);
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'harbor-lights-theme', 'Harbor Lights (Main Theme)', 'Piano-led theme for an indie narrative game.', 'Felt piano, string quartet samples, minimal processing.', 'film_game_audio', array['cinematic', 'piano']::text[], 80, 'Human-Performed', '/seed/art/harbor-lights-theme.svg', 344, '2026-11-27T10:30:00Z')
+values ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'harbor-lights-theme', 'Harbor Lights (Main Theme)', 'Piano-led theme for an indie narrative game.', 'Felt piano, string quartet samples, minimal processing.', 'film_game_audio', array['cinematic', 'piano']::text[], 80, 'Human-Performed', '/seed/art/harbor-lights-theme.jpg', 344, '2026-11-27T10:30:00Z')
 on conflict (id) do nothing;
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
 values ('00000000-0000-4000-b000-000000000010', 'primary', 'Main Mix', '/seed/audio/harbor-lights-theme-primary.mp3', 'audio/mpeg', 0, 12)
@@ -164,11 +164,11 @@ where not exists (select 1 from public.project_credits where project_id = '00000
 
 -- Challenges (edit or add rows here or in the SQL Editor; there is no admin UI yet).
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000001', 'flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression. Chop it, pitch it, resample it: the keys should still be recognisable.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'beat_production', '/seed/art/challenge-flip-the-rhodes.svg', true, now() + interval '-3 days', now() + interval '11 days')
+values ('00000000-0000-4000-8000-000000000001', 'flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression. Chop it, pitch it, resample it: the keys should still be recognisable.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'beat_production', '/seed/art/challenge-flip-the-rhodes.jpg', true, now() + interval '-3 days', now() + interval '11 days')
 on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000002', 'one-minute-foley', 'One-Minute Foley', 'Design a 60-second soundscape using only sounds you recorded around your home.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'sound_design', '/seed/art/challenge-one-minute-foley.svg', true, now() + interval '-1 days', now() + interval '4 days')
+values ('00000000-0000-4000-8000-000000000002', 'one-minute-foley', 'One-Minute Foley', 'Design a 60-second soundscape using only sounds you recorded around your home.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'sound_design', '/seed/art/challenge-one-minute-foley.jpg', true, now() + interval '-1 days', now() + interval '4 days')
 on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
@@ -176,7 +176,7 @@ values ('00000000-0000-4000-8000-000000000003', 'cinematic-sting', 'Cinematic St
 on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000004', 'night-drive-mixdown', 'Night Drive Mixdown', 'Mix the same synthwave session your way and show your bus processing in the notes.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'mixing_mastering', '/seed/art/challenge-night-drive-mixdown.svg', true, now() + interval '-24 days', now() + interval '-10 days')
+values ('00000000-0000-4000-8000-000000000004', 'night-drive-mixdown', 'Night Drive Mixdown', 'Mix the same synthwave session your way and show your bus processing in the notes.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'mixing_mastering', '/seed/art/challenge-night-drive-mixdown.jpg', true, now() + interval '-24 days', now() + interval '-10 days')
 on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 

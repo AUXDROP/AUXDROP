@@ -61,7 +61,7 @@ test.describe("/creators", () => {
     // Shows up in the directory with the new role + location.
     await page.goto(`/creators?role=mixing_engineer&location=${encodeURIComponent(loc)}`);
     await expect(page.getByTestId("creator-card")).toHaveCount(1);
-    await expect(page.getByTestId("creator-card")).toContainText(user.username);
+    await expect(page.getByTestId("creator-card")).toContainText(`${user.displayName} Beats`);
 
     // Rejects an http link with a clear message.
     await page.goto("/account/profile");

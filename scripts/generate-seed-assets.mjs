@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { sceneSvg, SEED_SCENES } from "./seed-art.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath } =
+const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS } =
   await import(path.join(root, "src/lib/seed/data.ts"));
 // Existing audio is kept (encoder output can differ between ffmpeg builds); pass --force to rebuild it.
 const FORCE = process.argv.includes("--force");
@@ -118,13 +118,12 @@ for (const e of SEED_CHALLENGE_ENTRIES) {
   writeAudio(path.join(root, "public", rel), wav(synth(e.bpm, e.tone, e.durationSeconds, hash(e.id))));
 }
 
-// ---------- artwork (illustrated scenes, see seed-art.mjs) ----------
-const coverSvg = (key, palette) => sceneSvg(key, palette, SEED_SCENES[key] ?? "nebula");
-for (const p of SEED_PROJECTS) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
-for (const c of SEED_CHALLENGES) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
-// Explore intro backdrop (brand art, not sample data).
-mkdirSync(path.join(root, "public/brand"), { recursive: true });
-writeFileSync(path.join(root, "public/brand/explore-hero.svg"), sceneSvg("explore-hero", ["#7C3AED", "#09090B"], "nebula"));
+// ---------- artwork ----------
+// JPG covers (cropped from the UI mockups) are committed; illustrated SVG scenes fill the rest.
+const coverSvg = (key, palette) => sceneSvg(key, palette, SEED_SCENES[key.replace(/^challenge-/, "")] ?? "nebula");
+for (const p of SEED_PROJECTS) if (!SEED_PHOTO_COVERS.has(p.slug)) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
+for (const c of SEED_CHALLENGES)
+  if (!SEED_PHOTO_COVERS.has(`challenge-${c.slug}`)) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
 if (process.argv.includes("--art-only")) process.exit(0);
 
 // ---------- supabase/seed.sql ----------
@@ -153,7 +152,7 @@ for (const c of SEED_CREATORS) {
 for (const p of SEED_PROJECTS) {
   lines.push(
     `insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)`,
-    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${p.bpm}, ${q(p.aiDisclosure)}, ${q(`/seed/art/${p.slug}.svg`)}, ${p.playsCount}, ${q(p.createdAt)})`,
+    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${p.bpm}, ${q(p.aiDisclosure)}, ${q(seedCoverPath(p.slug))}, ${p.playsCount}, ${q(p.createdAt)})`,
     `on conflict (id) do nothing;`,
   );
   p.audio.forEach((a) => {

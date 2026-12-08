@@ -28,23 +28,28 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
         <section
           aria-labelledby="explore-title"
           data-testid="explore-intro"
-          className="relative isolate flex flex-col gap-3 overflow-hidden rounded-2xl border border-ax-border bg-ax-surface px-4 py-4 sm:min-h-[150px] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-7 sm:py-6"
+          className="relative isolate flex min-h-[220px] flex-col justify-center gap-4 overflow-hidden rounded-2xl border border-ax-border bg-ax-surface px-5 py-6 sm:px-9 lg:min-h-[280px]"
         >
-          <Image src="/brand/explore-hero.svg" alt="" fill priority unoptimized sizes="100vw" className="-z-20 object-cover opacity-90" />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-ax-black/70 sm:bg-transparent sm:bg-[linear-gradient(90deg,#09090B_0%,rgb(9_9_11/0.85)_35%,rgb(9_9_11/0.2)_75%,rgb(9_9_11/0.5)_100%)]" />
-          <div>
-            <h1 id="explore-title" className="font-display text-xl font-bold leading-tight tracking-tight sm:text-4xl">
-              A home for music <span className="text-ax-signal">creators.</span>
-            </h1>
-            <p className="mt-1 text-[13px] text-ax-white/80 sm:text-base">Showcase complete projects and get discovered.</p>
+          <div aria-hidden className="absolute inset-y-0 right-0 -z-20 w-full sm:w-[62%]">
+            <Image src="/brand/explore-hero.jpg" alt="" fill priority sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover object-right" />
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Link href="/projects" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-[13px] font-semibold hover:bg-ax-signal/90 sm:px-4 sm:py-2 sm:text-sm">
+          <div aria-hidden className="absolute inset-0 -z-10 bg-ax-black/70 sm:bg-[linear-gradient(90deg,#111216_0%,#111216_38%,rgb(17_18_22/0.6)_55%,rgb(17_18_22/0)_80%)]" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_30%,rgb(124_58_237/0.35),transparent_55%)]" />
+          <div className="max-w-xl">
+            <h1 id="explore-title" className="font-display text-3xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
+              A home for{" "}
+              <br />
+              music <span className="text-ax-signal">creators.</span>
+            </h1>
+            <p className="mt-3 text-sm text-ax-white/85 sm:text-lg">Showcase complete projects and get discovered.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/projects" className="rounded-full bg-ax-signal px-5 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">
               Explore projects →
             </Link>
             <Link
               href={user ? `/u/${user.username}` : authUrl("/publish", "signup")}
-              className="rounded-full border border-ax-white/40 px-3.5 py-1.5 text-[13px] font-semibold sm:px-4 sm:py-2 sm:text-sm hover:border-ax-white"
+              className="rounded-full border border-ax-white/50 px-5 py-2.5 text-sm font-semibold hover:border-ax-white"
             >
               {user ? "View your portfolio" : "Create your portfolio"}
             </Link>

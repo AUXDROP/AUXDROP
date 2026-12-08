@@ -1,9 +1,11 @@
 import Image from "next/image";
 import clsx from "clsx";
-import { skipOptimizer } from "@/components/projects/ProjectCard";
+import { skipOptimizer } from "@/lib/image";
+import { showcaseCreator } from "@/lib/seed/showcase";
 
 /** Profile picture, or the initial on a brand gradient when none is set. */
-export function Avatar({ url, name, size, className }: { url: string | null; name: string; size: number; className?: string }) {
+export function Avatar({ url: own, name, size, className, username }: { url: string | null; name: string; size: number; className?: string; username?: string }) {
+  const url = own ?? showcaseCreator(username)?.avatarUrl ?? null;
   return (
     <div
       className={clsx(
