@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { TopNav } from "@/components/layout/TopNav";
+import { SideNav } from "@/components/layout/SideNav";
+import { getCurrentUser } from "@/lib/auth/session";
 import { AudioPlayerProvider } from "@/components/audio/AudioPlayerProvider";
 import { getSiteUrl } from "@/lib/env";
 import "./globals.css";
@@ -21,7 +24,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#09090B", colorScheme: "dark" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
   return (
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="min-h-dvh bg-ax-black text-ax-white">
@@ -32,8 +36,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <AudioPlayerProvider>
-          <TopNav />
-          <div id="main">{children}</div>
+          <SideNav signedIn={Boolean(user)} />
+          <div className="pb-16 lg:pb-0 lg:pl-60">
+            <TopNav user={user} />
+            <div id="main">{children}</div>
+            <footer className="px-4 pb-28 pt-2 text-xs text-ax-muted lg:hidden">
+              <nav aria-label="Site" className="flex gap-4">
+                <Link href="/about" className="hover:text-ax-white">About</Link>
+                <Link href="/help" className="hover:text-ax-white">Help</Link>
+              </nav>
+            </footer>
+          </div>
         </AudioPlayerProvider>
       </body>
     </html>

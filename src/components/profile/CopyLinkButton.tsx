@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function CopyLinkButton({ path }: { path: string }) {
+export function CopyLinkButton({ path, label = "Copy link" }: { path: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -16,9 +16,9 @@ export function CopyLinkButton({ path }: { path: string }) {
           /* clipboard blocked; nothing to do */
         }
       }}
-      className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver"
+      className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver"
     >
-      <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
+      <span aria-live="polite">{copied ? "Link copied" : label}</span>
     </button>
   );
 }

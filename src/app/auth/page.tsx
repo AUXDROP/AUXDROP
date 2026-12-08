@@ -23,11 +23,16 @@ export default async function AuthPage({ searchParams }: { searchParams: SearchP
   const heading = mode === "signup" ? "Start your portfolio" : "Welcome back";
 
   return (
-    <main className="mx-auto flex min-h-[80dvh] w-full max-w-sm flex-col justify-center gap-6 px-6 py-10">
+    <main className="mx-auto my-6 flex min-h-[70dvh] w-full max-w-md flex-col justify-center gap-6 px-6 py-10 sm:my-10 sm:rounded-2xl sm:border sm:border-ax-border sm:bg-ax-surface sm:px-10">
       <div className="flex flex-col items-center gap-3 text-center">
         <LogoMark className="h-12 w-14" />
         <h1 className="font-display text-2xl font-bold">{heading}</h1>
-        {next !== "/" && <p className="text-sm text-ax-silver">You&apos;ll go straight back to where you were.</p>}
+        <p className="text-sm text-ax-silver">
+          {mode === "signup"
+            ? "Create a free AUXDROP account to publish projects and build your portfolio."
+            : "Sign in to publish projects, enter challenges, and manage your portfolio."}
+          {next !== "/" && <> You&apos;ll go straight back to where you were.</>}
+        </p>
       </div>
 
       {sp.error === "link" && (

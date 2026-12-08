@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CopyLinkButton } from "@/components/profile/CopyLinkButton";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getCreatorPortfolio, getProjectBySlug } from "@/lib/projects/queries";
@@ -80,7 +81,11 @@ export default async function ProjectPage({ params }: { params: Params }) {
           {project.genres.length > 0 && (
             <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
               {project.genres.map((g) => (
-                <li key={g} className="rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver">{g}</li>
+                <li key={g}>
+                  <Link href={`/search?${new URLSearchParams({ q: g })}`} className="block rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver hover:border-ax-silver hover:text-ax-white">
+                    {g}
+                  </Link>
+                </li>
               ))}
             </ul>
           )}
@@ -101,8 +106,9 @@ export default async function ProjectPage({ params }: { params: Params }) {
             </section>
           )}
 
-          <div>
-            <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} className="-ml-2" />
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyLinkButton path={`/projects/${project.slug}`} label="Share project" />
+            <ReportButton targetType="project" targetId={project.id} targetLabel={project.title} />
           </div>
         </div>
       </div>
@@ -144,7 +150,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
       {more.length > 0 && (
         <section aria-labelledby="more-h" className="mt-12">
           <h2 id="more-h" className="font-display mb-4 text-lg font-semibold">More from {project.creator.displayName}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
             {more.map((p) => <ProjectCard key={p.id} project={p} />)}
           </div>
         </section>

@@ -5,6 +5,7 @@ import { CATEGORY_LABELS } from "@/lib/types";
 import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
 import { skipOptimizer } from "@/components/projects/ProjectCard";
 import { StatusPill } from "./StatusPill";
+import { FreeBadge } from "./FreeBadge";
 
 export function ChallengeCover({ challenge, sizes, priority }: { challenge: Challenge; sizes: string; priority?: boolean }) {
   return challenge.coverImageUrl ? (
@@ -26,10 +27,13 @@ export function ChallengeCover({ challenge, sizes, priority }: { challenge: Chal
 export function ChallengeCard({ challenge, now }: { challenge: Challenge; now: number }) {
   const status = challengeStatus(challenge, now);
   return (
-    <article data-testid="challenge-card" data-status={status} className="group flex flex-col overflow-hidden rounded-lg border border-ax-border bg-ax-dark">
+    <article data-testid="challenge-card" data-status={status} className="group flex flex-col overflow-hidden rounded-xl border border-ax-border bg-ax-dark">
       <div className="relative aspect-[16/9] overflow-hidden">
         <ChallengeCover challenge={challenge} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
-        <StatusPill status={status} className="absolute left-3 top-3" />
+        <div className="absolute left-3 top-3 flex gap-1.5">
+          <StatusPill status={status} />
+          <FreeBadge className="bg-ax-black/80" />
+        </div>
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3">
         <h3 className="font-display text-[15px] font-semibold leading-snug">

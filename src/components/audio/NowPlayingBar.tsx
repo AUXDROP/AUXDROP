@@ -30,7 +30,7 @@ export function NowPlayingBar() {
     <section
       aria-label="Now playing"
       data-testid="now-playing"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-ax-border bg-ax-dark/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-16 z-50 lg:bottom-0 lg:left-60 border-t border-ax-border bg-ax-dark/95 backdrop-blur"
     >
       <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-2.5 sm:gap-4 sm:px-6">
         <Image

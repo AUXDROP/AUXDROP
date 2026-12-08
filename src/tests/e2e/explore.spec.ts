@@ -11,7 +11,7 @@ const audioState = (page: Page) =>
 const seedCards = (page: Page) => page.locator('[data-testid="project-card"][data-project-id^="00000000-0000-4000-b000"]');
 
 test.describe("Explore", () => {
-  test("opens straight into the filter strip and project grid (no hero wall)", async ({ page }) => {
+  test("opens straight into a short intro, the filter strip, and the project grid (no hero wall)", async ({ page }) => {
     await page.goto("/");
     const filters = page.getByRole("navigation", { name: "Explore filters" });
     await expect(filters).toBeVisible();
@@ -22,13 +22,17 @@ test.describe("Explore", () => {
     const viewport = page.viewportSize()!;
     expect(firstCard!.y).toBeLessThan(viewport.height * 0.5);
 
-    // Shared top nav: logo, Explore | Challenges | Creators, auth actions.
+    await expect(page.getByTestId("explore-intro")).toContainText("A home for music creators.");
+
+    // Primary nav (left rail on desktop, bottom tab bar on phones): Explore | Projects | Challenges | Creators.
     const nav = page.getByRole("navigation", { name: "Primary" });
-    await expect(nav.getByRole("link", { name: "AUXDROP home" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Explore", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Challenges", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Creators", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Start Portfolio" })).toBeVisible();
+    for (const name of ["Explore", "Projects", "Challenges", "Creators"]) {
+      await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await expect(nav.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("aria-current", "page");
+    // Top bar: logo (visible copy), search, and auth actions.
+    await expect(page.getByRole("link", { name: "AUXDROP home" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Start Portfolio" })).toBeVisible();
   });
 
   test("uses the dark brand palette", async ({ page }) => {
@@ -109,6 +113,43 @@ test.describe("Explore", () => {
     await expect(page.getByTestId("empty-state")).toBeVisible();
     await page.getByRole("link", { name: "Clear filters" }).click();
     await expect(seedCards(page)).toHaveCount(10);
+  });
+
+  test("right rail shows real creators, a free challenge, and tags (wide screens)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the rail stacks below the grid on phones");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const rail = page.getByTestId("explore-rail");
+    await expect(rail.getByRole("heading", { name: "Featured creators" })).toBeVisible();
+    await expect(rail.getByTestId("free-badge")).toHaveText("FREE");
+    await rail.getByRole("link", { name: "View challenge →" }).click();
+    await expect(page).toHaveURL(/\/challenges\/[a-z0-9-]+$/);
+  });
+
+  test("/projects lists projects with category filters and a filter box", async ({ page }) => {
+    await page.goto("/projects");
+    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
+    await expect(seedCards(page)).toHaveCount(10);
+    await page.getByTestId("filter-category-sound_design").click();
+    await expect(page).toHaveURL(/\/projects\?category=sound_design/);
+    await expect(seedCards(page)).toHaveCount(2);
+    await page.getByLabel("Filter projects").fill("reactor");
+    await page.getByLabel("Filter projects").press("Enter");
+    await expect(page).toHaveURL(/q=reactor/);
+    await expect(page).toHaveURL(/category=sound_design/);
+    await expect(page.getByTestId("project-card")).toHaveCount(1);
+    await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("About and Help pages are reachable from the site links", async ({ page, isMobile }) => {
+    await page.goto("/");
+    const links = isMobile ? page.getByRole("navigation", { name: "Site" }) : page.getByRole("navigation", { name: "Primary" });
+    await links.getByRole("link", { name: "About" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("A home for music creators.");
+    await page.goto("/");
+    await links.getByRole("link", { name: "Help" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeVisible();
+    await expect(page.getByTestId("help-topics")).toContainText("25 MB");
   });
 
   test("/explore is an alias of the home feed", async ({ page }) => {

@@ -3,6 +3,7 @@
 /* AUXDROP brand tokens (CLAUDE.md §2). Dark-mode first. */
 @theme {
   --color-ax-black: #09090b;     /* primary background */
+  --color-ax-surface: #111216;   /* app chrome: left rail, side panels (UI handoff) */
   --color-ax-dark: #18181b;      /* elevated surface / cards */
   --color-ax-border: #27272a;    /* hairline borders */
   --color-ax-white: #f7f7f5;     /* primary text */
