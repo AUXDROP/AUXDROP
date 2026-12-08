@@ -21,8 +21,8 @@ test.describe("/auth", () => {
     await expect(page).toHaveURL(/\/publish$/);
     await expect(page.getByRole("heading", { name: "Publish a project" })).toBeVisible();
 
-    // Nav swaps Sign In / Start Portfolio for Publish + profile.
-    const nav = page.getByRole("navigation", { name: "Primary" });
+    // Top bar swaps Sign In / Start Portfolio for Publish + profile.
+    const nav = page.getByRole("banner");
     await expect(nav.getByTestId("nav-publish")).toBeVisible();
     await expect(nav.getByRole("link", { name: "Start Portfolio" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Sign In" })).toHaveCount(0);
@@ -36,7 +36,7 @@ test.describe("/auth", () => {
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto("/u/nightshift?category=beat_production");
-    await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Sign In" }).click();
+    await page.getByRole("banner").getByRole("link", { name: "Sign In" }).click();
     await expect(page).toHaveURL(/\/auth\?next=%2Fu%2Fnightshift%3Fcategory%3Dbeat_production$/);
 
     await page.getByLabel("Email").fill(u.email);

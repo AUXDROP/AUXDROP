@@ -27,8 +27,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const tabHref = (t: Tab) => `/search?${new URLSearchParams({ q, tab: t })}`;
 
   return (
-    <main className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 pb-28 pt-4 sm:px-6">
-      <h1 className="sr-only">Search</h1>
+    <main className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 pb-28 pt-6 sm:px-6">
+      <h1 className="font-display text-3xl font-bold tracking-tight">Search</h1>
       <div className="md:hidden">
         <Suspense fallback={null}>
           <SearchField id="page-search" />
@@ -43,14 +43,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             <p className="text-sm text-ax-muted" data-testid="search-summary">
               Results for <span className="text-ax-white">&ldquo;{q}&rdquo;</span>
             </p>
-            <nav aria-label="Search results" className="flex gap-1 rounded-md border border-ax-border p-0.5">
+            <nav aria-label="Search results" className="flex gap-0.5 rounded-full border border-ax-border bg-ax-dark p-0.5">
               {TABS.map((t) => (
                 <Link
                   key={t}
                   href={tabHref(t)}
                   aria-current={tab === t ? "page" : undefined}
                   data-testid={`search-tab-${t}`}
-                  className={clsx("rounded px-3 py-1 text-sm font-semibold", tab === t ? "bg-ax-white text-ax-black" : "text-ax-silver hover:text-ax-white")}
+                  className={clsx("rounded-full px-3 py-1 text-sm font-semibold", tab === t ? "bg-ax-white text-ax-black" : "text-ax-silver hover:text-ax-white")}
                 >
                   {t === "projects" ? "Projects" : "Creators"} <span className="tabular">{counts[t]}</span>
                 </Link>
@@ -60,7 +60,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
           {tab === "projects" &&
             (results.projects.length > 0 ? (
-              <section aria-label="Projects" data-testid="search-projects" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <section aria-label="Projects" data-testid="search-projects" className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
                 {results.projects.map((h) => h.kind === "project" && <ProjectCard key={h.project.id} project={h.project} />)}
               </section>
             ) : (
@@ -73,7 +73,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {results.creators.map(
                   (h) =>
                     h.kind === "creator" && (
-                      <li key={h.creator.id} data-testid="search-creator" className="flex items-center gap-3 rounded-lg border border-ax-border bg-ax-dark p-3">
+                      <li key={h.creator.id} data-testid="search-creator" className="flex items-center gap-3 rounded-xl border border-ax-border bg-ax-dark p-3 transition-colors hover:border-ax-muted/60">
                         <Avatar url={h.creator.avatarUrl} name={h.creator.displayName} size={48} />
                         <div className="min-w-0">
                           <Link href={`/u/${h.creator.username}`} className="font-display font-semibold hover:underline">
@@ -100,7 +100,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
 function Empty({ q, what }: { q: string; what: string }) {
   return (
-    <div data-testid="search-empty" className="rounded-lg border border-dashed border-ax-border px-6 py-16 text-center">
+    <div data-testid="search-empty" className="rounded-xl border border-dashed border-ax-border px-6 py-16 text-center">
       <p className="font-display text-lg font-semibold">No {what} match &ldquo;{q}&rdquo;</p>
       <p className="mt-1 text-sm text-ax-silver">Try a shorter or different word.</p>
     </div>

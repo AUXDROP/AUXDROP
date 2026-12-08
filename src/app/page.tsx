@@ -1,57 +1,63 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { FilterBar } from "@/components/explore/FilterBar";
-import { ProjectCard } from "@/components/projects/ProjectCard";
+import { ExploreRail } from "@/components/explore/ExploreRail";
+import { ProjectGrid } from "@/components/projects/ProjectGrid";
 import { getExploreProjects } from "@/lib/projects/queries";
 import { parseExploreParams } from "@/lib/validation/project";
-import { CATEGORY_LABELS } from "@/lib/types";
+import { getCurrentUser } from "@/lib/auth/session";
+import { authUrl } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = { title: "Explore" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Explore: filter strip + project grid, straight away (no hero wall). */
+/**
+ * Explore: a short intro line, the category tabs, and the project grid right
+ * away (no tall hero wall), with highlights in a right rail on wide screens.
+ */
 export default async function ExplorePage({ searchParams }: { searchParams: SearchParams }) {
   const params = parseExploreParams(await searchParams);
-  const { projects, source } = await getExploreProjects(params);
+  const [{ projects, source }, user] = await Promise.all([getExploreProjects(params), getCurrentUser()]);
+  const showIntro = !params.q && !params.category;
 
   return (
-    <main className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 pb-28 pt-4 sm:px-6">
-      <h1 className="sr-only">Explore</h1>
-      <FilterBar params={params} />
-
-      {(params.q || source === "seed") && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ax-muted">
-          {params.q && (
-            <p data-testid="search-summary">
-              <span className="tabular">{projects.length}</span> result{projects.length === 1 ? "" : "s"} for{" "}
-              <span className="text-ax-white">&ldquo;{params.q}&rdquo;</span>
-              {params.category && <> in {CATEGORY_LABELS[params.category]}</>}
-            </p>
-          )}
-          {source === "seed" && <p data-testid="sample-data-note">Showing sample projects.</p>}
-        </div>
-      )}
-
-      {projects.length > 0 ? (
+    <main className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 pb-28 pt-4 sm:px-6 lg:pt-6">
+      {showIntro ? (
         <section
-          aria-label="Projects"
-          data-testid="project-grid"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+          aria-labelledby="explore-title"
+          data-testid="explore-intro"
+          className="flex flex-col gap-3 overflow-hidden rounded-2xl border border-ax-border bg-[radial-gradient(ellipse_at_80%_10%,rgb(124_58_237/0.35),transparent_45%),radial-gradient(ellipse_at_95%_100%,rgb(255_59_48/0.25),transparent_45%),linear-gradient(110deg,#111216,#17121f_60%,#140f12)] px-4 py-4 sm:flex-row sm:gap-4 sm:py-5 sm:items-center sm:justify-between sm:px-7"
         >
-          {projects.map((p, i) => (
-            <ProjectCard key={p.id} project={p} priority={i < 6} />
-          ))}
+          <div>
+            <h1 id="explore-title" className="font-display text-xl font-bold leading-tight tracking-tight sm:text-3xl">
+              A home for music <span className="text-ax-signal">creators.</span>
+            </h1>
+            <p className="mt-1 text-[13px] text-ax-white/80 sm:text-base">Showcase complete projects and get discovered.</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Link href="/projects" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-[13px] font-semibold hover:bg-ax-signal/90 sm:px-4 sm:py-2 sm:text-sm">
+              Explore projects →
+            </Link>
+            <Link
+              href={user ? `/u/${user.username}` : authUrl("/publish", "signup")}
+              className="rounded-full border border-ax-white/40 px-3.5 py-1.5 text-[13px] font-semibold sm:px-4 sm:py-2 sm:text-sm hover:border-ax-white"
+            >
+              {user ? "View your portfolio" : "Create your portfolio"}
+            </Link>
+          </div>
         </section>
       ) : (
-        <div data-testid="empty-state" className="rounded-lg border border-dashed border-ax-border px-6 py-16 text-center">
-          <p className="font-display text-lg font-semibold">No projects match yet</p>
-          <p className="mt-1 text-sm text-ax-silver">Try another channel or clear your search.</p>
-          <Link href="/" className="mt-4 inline-block text-sm font-semibold text-ax-signal hover:underline">
-            Clear filters
-          </Link>
-        </div>
+        <h1 className="sr-only">Explore</h1>
       )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <FilterBar params={params} />
+          <ProjectGrid projects={projects} params={params} source={source} clearHref="/" />
+        </div>
+        <ExploreRail projects={projects} />
+      </div>
     </main>
   );
 }

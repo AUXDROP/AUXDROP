@@ -13,7 +13,7 @@ describe("deployable routes", () => {
   });
 
   it("core Slice 1-3 routes exist", () => {
-    for (const r of ["/", "/explore", "/projects/[slug]", "/u/[username]", "/challenges", "/challenges/[slug]", "/creators", "/search", "/publish", "/auth", "/account"]) {
+    for (const r of ["/", "/explore", "/projects", "/projects/[slug]", "/u/[username]", "/challenges", "/challenges/[slug]", "/creators", "/search", "/about", "/help", "/publish", "/auth", "/account"]) {
       expect(hasPage(r), r).toBe(true);
     }
     expect(existsSync(path.join(appDir, "api/health/route.ts"))).toBe(true);

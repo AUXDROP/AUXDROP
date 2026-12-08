@@ -50,5 +50,7 @@ describe("exploreHref", () => {
     expect(exploreHref(base, {})).toBe("/");
     expect(exploreHref({ ...base, q: "lofi" }, { category: "vocals" })).toBe("/?category=vocals&q=lofi");
     expect(exploreHref({ ...base, category: "vocals" }, { sort: "latest" })).toBe("/?sort=latest&category=vocals");
+    expect(exploreHref(base, { category: "vocals" }, "/projects")).toBe("/projects?category=vocals");
+    expect(exploreHref(base, {}, "/projects")).toBe("/projects");
   });
 });

@@ -9,6 +9,7 @@ import { getBackendMode } from "@/lib/backend";
 import { CATEGORY_LABELS } from "@/lib/types";
 import { ChallengeCover } from "@/components/challenges/ChallengeCard";
 import { Countdown } from "@/components/challenges/Countdown";
+import { FreeBadge } from "@/components/challenges/FreeBadge";
 import { StatusPill } from "@/components/challenges/StatusPill";
 import { EntryCard } from "@/components/challenges/EntryCard";
 import { EnterChallengeForm } from "@/components/challenges/EnterChallengeForm";
@@ -40,15 +41,16 @@ export default async function ChallengePage({ params }: { params: Params }) {
         <span className="text-ax-silver">{challenge.title}</span>
       </nav>
 
-      <header className="grid overflow-hidden rounded-xl border border-ax-border bg-ax-dark md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <header className="grid overflow-hidden rounded-2xl border border-ax-border bg-[radial-gradient(ellipse_at_90%_20%,rgb(124_58_237/0.35),transparent_50%),linear-gradient(110deg,#18181b,#111216)] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="relative aspect-[16/9] md:aspect-auto md:min-h-[240px]">
           <ChallengeCover challenge={challenge} sizes="(min-width: 768px) 40vw, 100vw" priority />
         </div>
         <div className="flex flex-col gap-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2 text-xs text-ax-muted">
+            <FreeBadge />
             <StatusPill status={status} />
             <span>{CATEGORY_LABELS[challenge.category]}</span>
-            <span>· Free entry</span>
+            <span>· Free to enter</span>
           </div>
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">{challenge.title}</h1>

@@ -42,7 +42,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           <Image src={profile.bannerUrl} alt="" fill sizes="100vw" priority className="object-cover" unoptimized={skipOptimizer(profile.bannerUrl)} />
         </div>
       )}
-      <header className="flex flex-col gap-5 border-b border-ax-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-5 rounded-2xl border border-ax-border bg-ax-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-4">
           <Avatar url={profile.avatarUrl} name={profile.displayName} size={80} />
           <div className="min-w-0">
@@ -67,13 +67,13 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           )}
           {isOwner && (
             <>
-              <Link href="/account/profile" data-testid="edit-profile" className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
+              <Link href="/account/profile" data-testid="edit-profile" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
                 Edit profile
               </Link>
-              <Link href="/account" className="rounded-md border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
+              <Link href="/account" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
                 Account
               </Link>
-              <Link href="/publish" className="rounded-md bg-ax-signal px-3 py-1.5 text-sm font-semibold hover:bg-ax-signal/90">
+              <Link href="/publish" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-sm font-semibold hover:bg-ax-signal/90">
                 Publish
               </Link>
             </>
@@ -123,7 +123,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
         </div>
 
         {shown.length > 0 ? (
-          <div data-testid="profile-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          <div data-testid="profile-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
             {shown.map((p) => <ProjectCard key={p.id} project={p} />)}
           </div>
         ) : (

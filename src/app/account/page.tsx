@@ -13,17 +13,30 @@ export default async function AccountPage() {
   const user = await getCurrentUser();
   if (!user) redirect(authUrl("/account"));
   const isAdmin = !!(await getAdminContext());
-  const card = "flex flex-col gap-3 rounded-lg border border-ax-border bg-ax-dark p-5";
+  const card = "flex flex-col gap-3 rounded-xl border border-ax-border bg-ax-dark p-5";
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pb-32 pt-8 sm:px-6">
       <header>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Account</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight">Account settings</h1>
         <p className="mt-1 text-sm text-ax-silver">
           Signed in as <span className="text-ax-white">{user.email}</span> ·{" "}
           <Link href={`/u/${user.username}`} className="text-ax-white hover:underline">@{user.username}</Link>
         </p>
       </header>
+
+      <section className={card} aria-labelledby="profile-h">
+        <h2 id="profile-h" className="font-display text-lg font-semibold">Creator profile</h2>
+        <p className="text-sm text-ax-silver">Your public portfolio is where visitors discover your work, roles, and links.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/account/profile" data-testid="edit-profile-link" className="rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold hover:bg-ax-signal/90">
+            Edit profile
+          </Link>
+          <Link href={`/u/${user.username}`} className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+            View portfolio
+          </Link>
+        </div>
+      </section>
 
       {isAdmin && (
         <section className={`${card} border-ax-signal/40`} aria-labelledby="admin-h">

@@ -7,7 +7,7 @@ import { skipOptimizer } from "@/components/projects/ProjectCard";
 
 export function CreatorCard({ creator }: { creator: CreatorDirectoryEntry }) {
   return (
-    <article data-testid="creator-card" data-username={creator.username} className="flex flex-col overflow-hidden rounded-lg border border-ax-border bg-ax-dark">
+    <article data-testid="creator-card" data-username={creator.username} className="flex flex-col overflow-hidden rounded-xl border border-ax-border bg-ax-dark transition-colors hover:border-ax-muted/60">
       <div className="relative grid h-24 grid-cols-3 gap-px bg-ax-border">
         {creator.bannerUrl ? (
           <Image src={creator.bannerUrl} alt="" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" unoptimized={skipOptimizer(creator.bannerUrl)} />
@@ -43,10 +43,20 @@ export function CreatorCard({ creator }: { creator: CreatorDirectoryEntry }) {
           </ul>
         )}
         {creator.bio && <p className="line-clamp-2 text-sm text-ax-muted">{creator.bio}</p>}
-        <p className="mt-auto pt-1 text-xs text-ax-muted">
-          <span className="tabular text-ax-white" data-testid="creator-project-count">{creator.projectCount}</span>{" "}
-          {creator.projectCount === 1 ? "project" : "projects"}
-        </p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-ax-muted">
+            <span className="tabular text-ax-white" data-testid="creator-project-count">{creator.projectCount}</span>{" "}
+            {creator.projectCount === 1 ? "project" : "projects"}
+          </p>
+          <Link
+            href={`/u/${creator.username}`}
+            tabIndex={-1}
+            aria-hidden
+            className="rounded-full border border-ax-border px-3 py-1 text-xs font-semibold hover:border-ax-silver"
+          >
+            View profile
+          </Link>
+        </div>
       </div>
     </article>
   );

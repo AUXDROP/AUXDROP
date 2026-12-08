@@ -13,11 +13,18 @@ test.describe("/challenges", () => {
     await expect(value).not.toHaveText(first!, { timeout: 3_000 }); // ticks
     await expect(spot.getByTestId("spotlight-entry-count")).toHaveText(/^\d+$/);
 
-    await expect(page.getByRole("heading", { name: "Open now" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Past challenges" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Free creative challenges" })).toBeVisible();
+    await expect(spot.getByTestId("free-badge")).toHaveText("FREE");
+    await expect(page.getByTestId("challenge-tab-open")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('[data-testid="challenge-card"][data-status="open"]').first()).toBeVisible();
+
+    await page.getByTestId("challenge-tab-upcoming").click();
+    await expect(page).toHaveURL(/tab=upcoming/);
     await expect(page.locator('[data-testid="challenge-card"][data-status="upcoming"]')).toContainText("Cinematic Sting");
+    await page.getByTestId("challenge-tab-past").click();
     await expect(page.locator('[data-testid="challenge-card"][data-status="closed"]')).toContainText("Night Drive Mixdown");
+    await page.getByTestId("challenge-tab-mine").click();
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
   test("entries play through the single app-wide player", async ({ page }) => {
@@ -98,6 +105,10 @@ test.describe("/challenges", () => {
     await page.goto(`/u/${user.username}`);
     await expect(page.getByTestId("profile-grid")).toContainText(title);
     await expect(page.getByTestId("profile-entries")).toContainText("One-Minute Foley");
+
+    // Challenges → My entries lists it too.
+    await page.goto("/challenges?tab=mine");
+    await expect(page.getByTestId("my-entries")).toContainText(title);
   });
 
   test("an entry can be withdrawn while the challenge is open", async ({ page }) => {

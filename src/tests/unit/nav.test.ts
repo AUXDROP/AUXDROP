@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { visibleNavItems } from "@/components/layout/nav-config";
+import { isActiveSection, visibleNavItems } from "@/components/layout/nav-config";
 
 describe("top navigation", () => {
-  it("shows Explore, Challenges, and Creators once each slice is built", () => {
-    expect(visibleNavItems().map((i) => i.label)).toEqual(["Explore", "Challenges", "Creators"]);
+  it("shows Explore, Projects, Challenges, and Creators", () => {
+    expect(visibleNavItems().map((i) => i.label)).toEqual(["Explore", "Projects", "Challenges", "Creators"]);
+  });
+
+  it("marks the current section (Explore owns / and /explore)", () => {
+    expect(isActiveSection("/", "/")).toBe(true);
+    expect(isActiveSection("/", "/explore")).toBe(true);
+    expect(isActiveSection("/", "/projects")).toBe(false);
+    expect(isActiveSection("/projects", "/projects/some-slug")).toBe(true);
+    expect(isActiveSection("/challenges", "/challenges-archive")).toBe(false);
   });
 });
