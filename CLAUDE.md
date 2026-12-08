@@ -30,7 +30,7 @@ AUXDROP (`auxdrop.com`) is a portfolio-first discovery, showcase, and creative-c
   - Subtle, functional motion only (hover states, audio scrubber feedback, smooth transitions).
 
 ## 3. Shared Navigation & Page Blueprints
-- **Shared Top Bar (Core Pages):** `Explore` | `Challenges` | `Creators` on the left, plus search and `Sign In` / `Start Portfolio` (or `Publish` when signed in) on the right. Keep unbuilt sections out of active top navigation.
+- **App shell (UI handoff, Dec 2026):** Primary nav = 240px left rail on desktop (logo, `Explore` | `Projects` | `Challenges` | `Creators`, then `About` / `Help`, then `Account` when signed in) that becomes a bottom tab bar on phones (`src/components/layout/SideNav.tsx`, items in `nav-config.ts`). Top bar = global search plus `Sign In` / `Start Portfolio` (or `Publish Project` + avatar when signed in). Keep unbuilt sections out of the navigation. No notifications, follow, likes, leaderboards, or win counts until they exist in the schema; never show placeholder controls or invented metrics.
 - **Dedicated Auth Flow (`/auth` or modal):** Focused sign-in/sign-up without browsing clutter, redirecting back to the user's starting page.
 - **Explore (`/explore` or `/`):** Sort/channel filter strip (`Trending`, `Latest`, `Beat Production`, `Mixing & Mastering`, `Sound Design`, `Film & Game Audio`, `Vocals`, `Session`) + dense responsive project card grid with cover artwork, single-stream inline audio play/pause, creator links, and inline action prompts.
 - **Project Detail (`/projects/[slug]`):** Large artwork + prominent audio player (including optional A/B comparison toggle where provided), description, production/signal-chain notes, genre/mood/tool tags, AI disclosure badge (`Human-Performed`, `AI-Assisted`, `AI-Generated`), external links, collaborator credits, and related/creator projects.
@@ -67,7 +67,7 @@ AUXDROP (`auxdrop.com`) is a portfolio-first discovery, showcase, and creative-c
 
 ## 7. Repo Map
 ```
-src/app/                 routes: / (Explore), /explore, /auth (+ /auth/callback), /publish, /projects/[slug], /u/[username], /account,
+src/app/                 routes: / (Explore), /explore, /projects, /about, /help, /auth (+ /auth/callback), /publish, /projects/[slug], /u/[username], /account,
                          /account/profile (profile editor), /challenges, /challenges/[slug], /creators, /search,
                          /admin (reports queue), /admin/challenges (+ /new, /[id]),
                          /api/health, /api/account/export, /api/local-storage + /api/local-media (local demo backend only)
