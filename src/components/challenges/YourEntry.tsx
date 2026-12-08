@@ -37,7 +37,7 @@ export function YourEntry({
   }
 
   return (
-    <section aria-labelledby="your-entry-h" data-testid="your-entry" className="flex flex-col gap-4 rounded-lg border border-ax-border bg-ax-dark p-5">
+    <section aria-labelledby="your-entry-h" data-testid="your-entry" className="flex flex-col gap-4 rounded-xl border border-ax-signal/40 bg-ax-dark p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="your-entry-h" className="font-display text-lg font-semibold">Your entry</h2>

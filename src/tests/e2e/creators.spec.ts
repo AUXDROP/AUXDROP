@@ -37,6 +37,7 @@ test.describe("/creators", () => {
     const user = await signUp(page, "/account/profile");
     const loc = `Testville ${user.username.slice(-5)}`;
     await page.getByLabel("Display name").fill(`${user.displayName} Beats`);
+    await expect(page.getByTestId("preview-name")).toHaveText(`${user.displayName} Beats`);
     await page.getByLabel("Bio").fill("Lo-fi producer and mix engineer.");
     await page.getByLabel("Location").fill(loc);
     await page.getByText("Producer", { exact: true }).click();

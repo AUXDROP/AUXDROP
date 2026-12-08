@@ -6,6 +6,7 @@ import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
 import { getCurrentUser } from "@/lib/auth/session";
 import { authUrl } from "@/lib/auth/redirect";
 import { getBackendMode } from "@/lib/backend";
+import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS } from "@/lib/validation/audio";
 import { CATEGORY_LABELS } from "@/lib/types";
 import { ChallengeCover } from "@/components/challenges/ChallengeCard";
 import { Countdown } from "@/components/challenges/Countdown";
@@ -77,58 +78,69 @@ export default async function ChallengePage({ params }: { params: Params }) {
         </div>
       </header>
 
-      <section aria-labelledby="rules-h" className="rounded-lg border border-ax-border p-5">
-        <h2 id="rules-h" className="font-display mb-2 text-lg font-semibold">Rules</h2>
-        <p className="text-sm leading-relaxed text-ax-silver" data-testid="challenge-rules">{challenge.rules}</p>
-        {challenge.allowPortfolioPromotion && (
-          <p className="mt-2 text-sm text-ax-silver">Entries can be added to your permanent portfolio, during or after the challenge.</p>
-        )}
-      </section>
-
-      {/* Enter / your entry */}
-      {mine ? (
-        <YourEntry
-          entry={mine}
-          challengeSlug={challenge.slug}
-          canWithdraw={status === "open"}
-          canPromote={challenge.allowPortfolioPromotion}
-          defaultCategory={challenge.category}
-        />
-      ) : status === "open" ? (
-        <section aria-labelledby="enter-h" className="flex flex-col gap-4 rounded-lg border border-ax-border bg-ax-dark p-5">
-          <h2 id="enter-h" className="font-display text-lg font-semibold">Enter this challenge</h2>
-          {user ? (
-            <EnterChallengeForm challengeId={challenge.id} challengeSlug={challenge.slug} />
-          ) : accounts ? (
-            <p className="text-sm text-ax-silver">
-              <Link href={authUrl(`/challenges/${challenge.slug}`)} className="font-semibold text-ax-signal hover:underline" data-testid="enter-signin">
-                Sign in
-              </Link>{" "}
-              to submit your entry. It&apos;s free, one entry per creator.
-            </p>
-          ) : (
-            <p className="text-sm text-ax-silver">Accounts aren&apos;t connected on this deployment yet.</p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {!mine && status === "open" && (
+            <section aria-labelledby="enter-h" className="flex flex-col gap-4 rounded-xl border border-ax-border bg-ax-dark p-5">
+              <h2 id="enter-h" className="font-display text-lg font-semibold">Enter this challenge</h2>
+              {user ? (
+                <EnterChallengeForm challengeId={challenge.id} challengeSlug={challenge.slug} />
+              ) : accounts ? (
+                <p className="text-sm text-ax-silver">
+                  <Link href={authUrl(`/challenges/${challenge.slug}`)} className="font-semibold text-ax-signal hover:underline" data-testid="enter-signin">
+                    Sign in
+                  </Link>{" "}
+                  to submit your entry. It&apos;s free, one entry per creator.
+                </p>
+              ) : (
+                <p className="text-sm text-ax-silver">Accounts aren&apos;t connected on this deployment yet.</p>
+              )}
+            </section>
           )}
-        </section>
-      ) : null}
 
-      <section aria-labelledby="entries-h" className="flex flex-col gap-3">
-        <h2 id="entries-h" className="font-display text-lg font-semibold">
-          Entries <span className="tabular text-ax-muted">{challenge.entryCount}</span>
-        </h2>
-        {entries.length > 0 ? (
-          <div data-testid="entries-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {mine && <EntryCard entry={mine} coverUrl={challenge.coverImageUrl} />}
-            {others.map((e) => (
-              <EntryCard key={e.id} entry={e} coverUrl={challenge.coverImageUrl} />
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-ax-border px-6 py-10 text-center text-sm text-ax-silver" data-testid="entries-empty">
-            {status === "upcoming" ? "Entries open when the challenge starts." : "No entries yet. Be the first."}
-          </p>
-        )}
-      </section>
+          <section aria-labelledby="entries-h" className="flex flex-col gap-3">
+            <h2 id="entries-h" className="font-display text-lg font-semibold">
+              Entries <span className="tabular text-ax-muted">{challenge.entryCount}</span>
+            </h2>
+            {entries.length > 0 ? (
+              <div data-testid="entries-grid" className="grid gap-3 sm:grid-cols-2">
+                {mine && <EntryCard entry={mine} coverUrl={challenge.coverImageUrl} />}
+                {others.map((e) => (
+                  <EntryCard key={e.id} entry={e} coverUrl={challenge.coverImageUrl} />
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-ax-border px-6 py-10 text-center text-sm text-ax-silver" data-testid="entries-empty">
+                {status === "upcoming" ? "Entries open when the challenge starts." : "No entries yet. Be the first."}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <aside aria-label="Challenge details" className="flex flex-col gap-4">
+          {mine && (
+            <YourEntry
+              entry={mine}
+              challengeSlug={challenge.slug}
+              canWithdraw={status === "open"}
+              canPromote={challenge.allowPortfolioPromotion}
+              defaultCategory={challenge.category}
+            />
+          )}
+          <section aria-labelledby="rules-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
+            <h2 id="rules-h" className="font-display mb-2 text-base font-semibold">Rules &amp; prompt</h2>
+            <p className="text-sm leading-relaxed text-ax-silver" data-testid="challenge-rules">{challenge.rules}</p>
+            <ul className="mt-3 flex flex-col gap-1 text-xs text-ax-muted">
+              <li>Audio: MP3, WAV, or FLAC, up to {Math.round(MAX_AUDIO_BYTES / 1048576)} MB and {MAX_AUDIO_SECONDS / 60} minutes.</li>
+              <li>One entry per creator. AI disclosure required.</li>
+              <li>Free to enter. No entry fees or cash prizes.</li>
+            </ul>
+            {challenge.allowPortfolioPromotion && (
+              <p className="mt-3 text-sm text-ax-silver">Entries can be added to your permanent portfolio, during or after the challenge.</p>
+            )}
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

@@ -18,12 +18,15 @@ export function ProjectPlayer({ track }: { track: PlayableTrack }) {
   const playing = useAudioStore((s) => s.track?.id === track.id && s.isPlaying);
   const sourceId = useAudioStore((s) => (s.track?.id === track.id ? s.sourceId : null));
   const currentTime = useAudioStore((s) => (s.track?.id === track.id ? s.currentTime : 0));
-  const { toggle, play, selectSource } = useAudioStore.getState();
+  const storeDuration = useAudioStore((s) => (s.track?.id === track.id ? s.duration : 0));
+  const { toggle, play, selectSource, seek } = useAudioStore.getState();
   const ab = hasComparison(track.sources);
   const active = track.sources.find((s) => s.id === sourceId) ?? track.sources[0];
+  const duration = Number.isFinite(storeDuration) && storeDuration > 0 ? storeDuration : (active?.durationSeconds ?? 0);
+  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-ax-border bg-ax-dark p-4" data-testid="project-player">
+    <div className="flex flex-col gap-3 rounded-xl border border-ax-border bg-ax-dark p-4" data-testid="project-player">
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -36,11 +39,25 @@ export function ProjectPlayer({ track }: { track: PlayableTrack }) {
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{active?.label ?? "Main Mix"}</p>
-          <p className="tabular text-xs text-ax-silver">
-            {formatDuration(currentTime)} / {formatDuration(active?.durationSeconds ?? 0)}
-          </p>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate text-sm font-semibold">{active?.label ?? "Main Mix"}</p>
+            <p className="tabular shrink-0 text-xs text-ax-silver">
+              {formatDuration(currentTime)} / {formatDuration(duration)}
+            </p>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            onChange={(e) => seek(Number(e.target.value))}
+            disabled={!isCurrent}
+            aria-label={`Seek in ${track.title}`}
+            className="ax-range w-full disabled:cursor-default"
+            style={{ ["--progress" as string]: `${progress}%` }}
+          />
         </div>
       </div>
       {ab && (
