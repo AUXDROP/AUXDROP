@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { FilterBar } from "@/components/explore/FilterBar";
@@ -27,10 +28,12 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
         <section
           aria-labelledby="explore-title"
           data-testid="explore-intro"
-          className="flex flex-col gap-3 overflow-hidden rounded-2xl border border-ax-border bg-[radial-gradient(ellipse_at_80%_10%,rgb(124_58_237/0.35),transparent_45%),radial-gradient(ellipse_at_95%_100%,rgb(255_59_48/0.25),transparent_45%),linear-gradient(110deg,#111216,#17121f_60%,#140f12)] px-4 py-4 sm:flex-row sm:gap-4 sm:py-5 sm:items-center sm:justify-between sm:px-7"
+          className="relative isolate flex flex-col gap-3 overflow-hidden rounded-2xl border border-ax-border bg-ax-surface px-4 py-4 sm:min-h-[150px] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-7 sm:py-6"
         >
+          <Image src="/brand/explore-hero.svg" alt="" fill priority unoptimized sizes="100vw" className="-z-20 object-cover opacity-90" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-ax-black/70 sm:bg-transparent sm:bg-[linear-gradient(90deg,#09090B_0%,rgb(9_9_11/0.85)_35%,rgb(9_9_11/0.2)_75%,rgb(9_9_11/0.5)_100%)]" />
           <div>
-            <h1 id="explore-title" className="font-display text-xl font-bold leading-tight tracking-tight sm:text-3xl">
+            <h1 id="explore-title" className="font-display text-xl font-bold leading-tight tracking-tight sm:text-4xl">
               A home for music <span className="text-ax-signal">creators.</span>
             </h1>
             <p className="mt-1 text-[13px] text-ax-white/80 sm:text-base">Showcase complete projects and get discovered.</p>

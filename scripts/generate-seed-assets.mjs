@@ -11,6 +11,7 @@ import { writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sceneSvg, SEED_SCENES } from "./seed-art.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath } =
@@ -117,23 +118,14 @@ for (const e of SEED_CHALLENGE_ENTRIES) {
   writeAudio(path.join(root, "public", rel), wav(synth(e.bpm, e.tone, e.durationSeconds, hash(e.id))));
 }
 
-// ---------- artwork ----------
-function coverSvg(key, palette) {
-  const rnd = seeded(hash(key));
-  const [c1, c2] = palette;
-  const bars = Array.from({ length: 24 }, (_, i) => {
-    const h = 40 + rnd() * 260;
-    return `<rect x="${60 + i * 20}" y="${300 - h / 2}" width="10" height="${h.toFixed(0)}" rx="5" fill="#F7F7F5" opacity="${(0.25 + rnd() * 0.6).toFixed(2)}"/>`;
-  }).join("");
-  const cx = (150 + rnd() * 300).toFixed(0), cy = (150 + rnd() * 300).toFixed(0);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
-<radialGradient id="r" cx="${cx}" cy="${cy}" r="320" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7F7F5" stop-opacity="0.18"/><stop offset="1" stop-color="#F7F7F5" stop-opacity="0"/></radialGradient></defs>
-<rect width="600" height="600" fill="url(#g)"/><rect width="600" height="600" fill="url(#r)"/>${bars}</svg>\n`;
-  return svg;
-}
+// ---------- artwork (illustrated scenes, see seed-art.mjs) ----------
+const coverSvg = (key, palette) => sceneSvg(key, palette, SEED_SCENES[key] ?? "nebula");
 for (const p of SEED_PROJECTS) writeFileSync(path.join(artDir, `${p.slug}.svg`), coverSvg(p.slug, p.palette));
 for (const c of SEED_CHALLENGES) writeFileSync(path.join(root, "public", seedChallengeCoverPath(c)), coverSvg(c.slug, c.palette));
+// Explore intro backdrop (brand art, not sample data).
+mkdirSync(path.join(root, "public/brand"), { recursive: true });
+writeFileSync(path.join(root, "public/brand/explore-hero.svg"), sceneSvg("explore-hero", ["#7C3AED", "#09090B"], "nebula"));
+if (process.argv.includes("--art-only")) process.exit(0);
 
 // ---------- supabase/seed.sql ----------
 const q = (v) => (v === null || v === undefined ? "null" : `'${String(v).replace(/'/g, "''")}'`);

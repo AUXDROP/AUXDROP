@@ -46,6 +46,11 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           <div className="relative h-36 sm:h-52" data-testid="profile-banner">
             <Image src={profile.bannerUrl} alt="" fill sizes="100vw" priority className="object-cover" unoptimized={skipOptimizer(profile.bannerUrl)} />
           </div>
+        ) : projects[0] ? (
+          <div aria-hidden className="relative h-36 sm:h-52">
+            <Image src={projects[0].coverImageUrl} alt="" fill sizes="100vw" priority className="object-cover opacity-70" unoptimized={skipOptimizer(projects[0].coverImageUrl)} />
+            <div className="absolute inset-0 bg-gradient-to-t from-ax-surface to-transparent" />
+          </div>
         ) : (
           <div aria-hidden className="h-24 bg-[radial-gradient(ellipse_at_80%_0%,rgb(124_58_237/0.45),transparent_55%),radial-gradient(ellipse_at_10%_100%,rgb(255_59_48/0.3),transparent_50%),linear-gradient(110deg,#18181b,#111216)] sm:h-32" />
         )}
