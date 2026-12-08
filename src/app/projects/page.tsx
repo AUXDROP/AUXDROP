@@ -1,10 +1,16 @@
+import { pageMetadata } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 import { FilterBar } from "@/components/explore/FilterBar";
 import { ProjectGrid } from "@/components/projects/ProjectGrid";
 import { getExploreProjects } from "@/lib/projects/queries";
 import { parseExploreParams } from "@/lib/validation/project";
 
-export const metadata: Metadata = { title: "Projects", description: "Browse complete music projects published by creators on AUXDROP." };
+export const metadata: Metadata = pageMetadata({
+  title: "Music projects by producers, engineers, and composers",
+  description:
+    "Browse complete music projects on AUXDROP: beats, mixes, sound design, film and game cues, and vocals, with audio previews, production notes, and verified credits.",
+  path: "/projects",
+});
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

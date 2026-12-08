@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 import clsx from "clsx";
 import { CREATOR_ROLES, ROLE_LABELS } from "@/lib/types";
@@ -9,7 +10,12 @@ import { FollowButton } from "@/components/showcase/FollowButton";
 import { VerifiedBadge } from "@/components/showcase/Showcase";
 import { showcaseCreator } from "@/lib/seed/showcase";
 
-export const metadata: Metadata = { title: "Creators", description: "Producers, engineers, sound designers, composers, and session players on AUXDROP." };
+export const metadata: Metadata = pageMetadata({
+  title: "Find music producers, engineers, and composers",
+  description:
+    "Discover music producers, beatmakers, mixing and mastering engineers, sound designers, composers, and session musicians on AUXDROP, filtered by role and location.",
+  path: "/creators",
+});
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

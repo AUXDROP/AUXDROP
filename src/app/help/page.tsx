@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_IMAGE_BYTES } from "@/lib/validation/audio";
 
-export const metadata: Metadata = { title: "Help", description: "How publishing, challenges, reporting, and your account work on AUXDROP." };
+export const metadata: Metadata = pageMetadata({
+  title: "Help",
+  description: "How publishing, upload limits, free challenges, reporting, and your account work on AUXDROP.",
+  path: "/help",
+});
 
 const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
 

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { pageMetadata, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 import { FilterBar } from "@/components/explore/FilterBar";
 import { ExploreRail } from "@/components/explore/ExploreRail";
@@ -9,7 +10,10 @@ import { parseExploreParams } from "@/lib/validation/project";
 import { getCurrentUser } from "@/lib/auth/session";
 import { authUrl } from "@/lib/auth/redirect";
 
-export const metadata: Metadata = { title: "Explore" };
+export const metadata: Metadata = {
+  ...pageMetadata({ title: "Explore music portfolios", description: SITE_DESCRIPTION, path: "/" }),
+  title: { absolute: SITE_TITLE },
+};
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
