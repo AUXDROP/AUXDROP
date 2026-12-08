@@ -3,6 +3,9 @@ import Link from "next/link";
 import { CopyLinkButton } from "@/components/profile/CopyLinkButton";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { metaDescription, pageMetadata } from "@/lib/seo/metadata";
+import { breadcrumbJsonLd, projectJsonLd } from "@/lib/seo/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { getCreatorPortfolio, getProjectBySlug } from "@/lib/projects/queries";
 import { CATEGORY_LABELS, ROLE_LABELS } from "@/lib/types";
 import { AiBadge } from "@/components/projects/AiBadge";
@@ -20,12 +23,21 @@ type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const project = await getProjectBySlug((await params).slug);
-  if (!project) return { title: "Project not found" };
-  return {
+  if (!project) return { title: "Project not found", robots: { index: false } };
+  const category = CATEGORY_LABELS[project.category];
+  const facts = [category, ...project.genres.slice(0, 3), project.bpm ? `${project.bpm} BPM` : null, project.daw]
+    .filter(Boolean)
+    .join(" · ");
+  return pageMetadata({
     title: `${project.title} by ${project.creator.displayName}`,
-    description: project.description || `${CATEGORY_LABELS[project.category]} project on AUXDROP`,
-    openGraph: { images: project.coverImageUrl.endsWith(".svg") ? [] : [project.coverImageUrl] },
-  };
+    description: metaDescription(
+      project.description
+        ? `${project.description} ${facts}.`
+        : `Listen to ${project.title}, a ${category.toLowerCase()} project by ${project.creator.displayName} (@${project.creator.username}) on AUXDROP. ${facts}.`,
+    ),
+    path: `/projects/${project.slug}`,
+    type: "music.song",
+  });
 }
 
 export default async function ProjectPage({ params }: { params: Params }) {
@@ -43,6 +55,16 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-5 sm:px-6" data-testid="project-detail">
+      <JsonLd
+        data={[
+          projectJsonLd(project),
+          breadcrumbJsonLd([
+            { name: "Projects", path: "/projects" },
+            { name: CATEGORY_LABELS[project.category], path: `/projects?category=${project.category}` },
+            { name: project.title, path: `/projects/${project.slug}` },
+          ]),
+        ]}
+      />
       <nav aria-label="Breadcrumb" className="mb-4 text-sm text-ax-muted">
         <Link href="/projects" className="hover:text-ax-white">Projects</Link> <span aria-hidden>/</span>{" "}
         <Link href={`/projects?category=${project.category}`} className="hover:text-ax-white">{CATEGORY_LABELS[project.category]}</Link>{" "}

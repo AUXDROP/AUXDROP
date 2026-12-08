@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "About",
-  description: "AUXDROP is a portfolio and discovery home for music creators, with free creative challenges.",
-};
+  description:
+    "AUXDROP is a portfolio and discovery home for independent music creators: publish your work, build a permanent body of work, get discovered, and enter free creative challenges.",
+  path: "/about",
+});
 
 const PILLARS = [
   { title: "Create", body: "Publish complete projects: audio, cover art, production notes, DAW and gear details, credits, and links." },

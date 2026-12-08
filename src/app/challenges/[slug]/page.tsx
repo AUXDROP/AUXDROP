@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { metaDescription, pageMetadata } from "@/lib/seo/metadata";
+import { breadcrumbJsonLd, challengeJsonLd } from "@/lib/seo/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { getChallengeBySlug } from "@/lib/challenges/queries";
 import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -26,7 +29,13 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const data = await getChallengeBySlug((await params).slug);
-  return data ? { title: data.challenge.title, description: data.challenge.prompt } : { title: "Challenge not found" };
+  if (!data) return { title: "Challenge not found", robots: { index: false } };
+  const { challenge } = data;
+  return pageMetadata({
+    title: `${challenge.title} · Free ${CATEGORY_LABELS[challenge.category]} challenge`,
+    description: metaDescription(`${challenge.prompt} Free to enter on AUXDROP.`),
+    path: `/challenges/${challenge.slug}`,
+  });
 }
 
 export default async function ChallengePage({ params }: { params: Params }) {
@@ -47,6 +56,15 @@ export default async function ChallengePage({ params }: { params: Params }) {
 
   return (
     <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pb-32 pt-6 sm:px-6" data-testid="challenge-detail" data-status={status}>
+      <JsonLd
+        data={[
+          challengeJsonLd(challenge),
+          breadcrumbJsonLd([
+            { name: "Challenges", path: "/challenges" },
+            { name: challenge.title, path: `/challenges/${challenge.slug}` },
+          ]),
+        ]}
+      />
       <nav aria-label="Breadcrumb" className="text-sm text-ax-muted">
         <Link href="/challenges" className="hover:text-ax-white">Challenges</Link> <span aria-hidden>/</span>{" "}
         <span className="text-ax-silver">{challenge.title}</span>

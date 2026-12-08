@@ -6,6 +6,9 @@ import { SideNav } from "@/components/layout/SideNav";
 import { getCurrentUser } from "@/lib/auth/session";
 import { AudioPlayerProvider } from "@/components/audio/AudioPlayerProvider";
 import { getSiteUrl } from "@/lib/env";
+import { isIndexableDeployment, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE } from "@/lib/seo/metadata";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/seo/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -18,8 +21,28 @@ const spaceGrotesk = Space_Grotesk({
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
-  title: { default: "AUXDROP · Explore music portfolios", template: "%s · AUXDROP" },
-  description: "Portfolios, discovery, and free challenges for music producers, engineers, sound designers, and composers.",
+  title: { default: SITE_TITLE, template: "%s · AUXDROP" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  category: "music",
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    url: "/",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  // Preview/Development deployments stay out of search results; production is indexed.
+  robots: isIndexableDeployment()
+    ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } }
+    : { index: false, follow: false },
+  formatDetection: { telephone: false, address: false, email: false },
 };
 
 export const viewport: Viewport = { themeColor: "#09090B", colorScheme: "dark" };
@@ -29,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="min-h-dvh bg-ax-black text-ax-white">
+        <JsonLd data={[websiteJsonLd(), organizationJsonLd()]} />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded focus:bg-ax-white focus:px-3 focus:py-1.5 focus:text-ax-black"

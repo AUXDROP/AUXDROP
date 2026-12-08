@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { metaDescription, pageMetadata } from "@/lib/seo/metadata";
+import { creatorJsonLd } from "@/lib/seo/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 import clsx from "clsx";
 import { getCreatorPortfolio } from "@/lib/projects/queries";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -22,8 +25,19 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const data = await getCreatorPortfolio(decodeURIComponent((await params).username));
-  if (!data) return { title: "Creator not found" };
-  return { title: `${data.profile.displayName} (@${data.profile.username})`, description: data.profile.bio || undefined };
+  if (!data) return { title: "Creator not found", robots: { index: false } };
+  const { profile, projects } = data;
+  const roles = profile.roles.map((r) => ROLE_LABELS[r]);
+  const who = roles.length ? roles.join(", ").toLowerCase() : "music creator";
+  const fallback = `${profile.displayName} (@${profile.username}) is a ${who}${profile.location ? ` based in ${profile.location}` : ""} on AUXDROP. Listen to ${projects.length} ${projects.length === 1 ? "project" : "projects"} in their portfolio.`;
+  return pageMetadata({
+    title: `${profile.displayName} (@${profile.username})${roles[0] ? ` · ${roles[0]}` : ""}`,
+    description: metaDescription(profile.bio ? `${profile.bio} ${roles.join(" · ")}` : fallback),
+    path: `/u/${profile.username}`,
+    type: "profile",
+    // An empty portfolio is a thin page; it can be indexed once it has work in it.
+    noindex: projects.length === 0,
+  });
 }
 
 export default async function CreatorPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
@@ -45,6 +59,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
 
   return (
     <main className="mx-auto grid max-w-[1600px] gap-6 px-4 pb-32 pt-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_300px]" data-testid="creator-profile">
+      <JsonLd data={creatorJsonLd(profile, projects)} />
       <div className="flex min-w-0 flex-col">
       <header className="overflow-hidden rounded-2xl border border-ax-border bg-ax-surface">
         {banner ? (

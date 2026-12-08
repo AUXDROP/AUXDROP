@@ -1,5 +1,6 @@
 import Link from "next/link";
 import clsx from "clsx";
+import { pageMetadata } from "@/lib/seo/metadata";
 import type { Metadata } from "next";
 import { getEntriesByCreator, listChallenges } from "@/lib/challenges/queries";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -16,7 +17,12 @@ import { Countdown } from "@/components/challenges/Countdown";
 import { StatusPill } from "@/components/challenges/StatusPill";
 import { FreeBadge } from "@/components/challenges/FreeBadge";
 
-export const metadata: Metadata = { title: "Challenges", description: "Free audio challenges. Entries can join your permanent portfolio." };
+export const metadata: Metadata = pageMetadata({
+  title: "Free beat and audio challenges",
+  description:
+    "Enter free beatmaking, mixing, and sound design challenges on AUXDROP. No entry fees, and eligible entries can join your permanent portfolio.",
+  path: "/challenges",
+});
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
