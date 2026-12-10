@@ -150,7 +150,7 @@ export function creatorJsonLd(profile: CreatorProfile, projects: ExploreProject[
   };
 }
 
-/** A challenge as a free, online Event organized by AUXDROP. */
+/** A challenge (game audio brief) as an online Event organized by AUXDROP. */
 export function challengeJsonLd(c: Challenge): Json {
   const url = absoluteUrl(`/challenges/${c.slug}`);
   return {

@@ -43,7 +43,7 @@ function gameFieldScore(nq: string, q: string, g: GameAudioDetails | undefined):
 /** In-memory fuzzy search (local/seed data). Description only counts as a substring hit, like the SQL. */
 export function searchLocal(
   q: string,
-  projects: (ExploreProject & { gameAudio?: GameAudioDetails })[],
+  projects: ExploreProject[],
   creators: CreatorProfile[],
 ) {
   const top = <T>(xs: { score: number; item: T }[]) =>
@@ -72,13 +72,10 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
   const supabase = await createSupabasePublicClient();
   if (!supabase) {
     const includeLocal = getBackendMode() === "local";
-    const details = getLocalProjectDetails(includeLocal).map((d) => ({ ...toExploreProject(d), gameAudio: d.gameAudio }));
+    const details = getLocalProjectDetails(includeLocal).map(toExploreProject);
     const r = searchLocal(q, details, getLocalCreatorProfiles(includeLocal));
     return {
-      projects: r.projects.map((x) => {
-        const { gameAudio: _omit, ...project } = x.item;
-        return { kind: "project", score: x.score, project };
-      }),
+      projects: r.projects.map((x) => ({ kind: "project", score: x.score, project: x.item })),
       creators: r.creators.map((x) => ({ kind: "creator", score: x.score, creator: x.item })),
     };
   }

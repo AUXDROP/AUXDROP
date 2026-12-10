@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gameAudioSchema, publishMetadataSchema } from "@/lib/validation/publish";
 import { normalizeCategory } from "@/lib/projects/categories";
-import { formatSampleRate, hasGameCredit, specRows } from "@/lib/projects/specs";
+import { cardSpecChips, formatSampleRate, gameCreditLine, hasGameCredit, specRows } from "@/lib/projects/specs";
 import { projectJsonLd } from "@/lib/seo/structured-data";
 import { getLocalProjectDetails } from "@/lib/projects/local-source";
 import { EMPTY_GAME_AUDIO, PROJECT_CATEGORIES } from "@/lib/types";
@@ -95,5 +95,21 @@ describe("structured data by category", () => {
     expect(music["@type"]).toBe("MusicRecording");
     expect(sfx).toMatchObject({ "@type": "AudioObject", creator: { "@type": "Person" } });
     expect(JSON.stringify(sfx)).not.toMatch(/compatib|engine-ready/i);
+  });
+});
+
+describe("card spec chips", () => {
+  it("summarises loop, format, channels, and up to two tools", () => {
+    const g = { ...EMPTY_GAME_AUDIO, loopable: true, sampleRateHz: 48000, bitDepth: 24, channelLayout: "stereo" as const, toolsUsed: ["FMOD Studio", "Unity", "Reaper"] };
+    expect(cardSpecChips(g)).toEqual(["Loops", "48 kHz · 24-bit", "Stereo", "FMOD Studio", "Unity"]);
+  });
+  it("leaves out what the creator didn't declare (and never says 'no loop')", () => {
+    expect(cardSpecChips(EMPTY_GAME_AUDIO)).toEqual([]);
+    expect(cardSpecChips({ ...EMPTY_GAME_AUDIO, loopable: false, bitDepth: 16 })).toEqual(["16-bit"]);
+  });
+  it("joins game and studio for the card credit line", () => {
+    expect(gameCreditLine({ ...EMPTY_GAME_AUDIO, gameTitle: "Glass District", studioName: "Northwall Interactive" })).toBe("Glass District · Northwall Interactive");
+    expect(gameCreditLine({ ...EMPTY_GAME_AUDIO, studioName: "Ember & Oak" })).toBe("Ember & Oak");
+    expect(gameCreditLine(EMPTY_GAME_AUDIO)).toBeNull();
   });
 });

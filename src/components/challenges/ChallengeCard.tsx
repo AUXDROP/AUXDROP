@@ -5,7 +5,7 @@ import { challengeStatus, countdownParts } from "@/lib/challenges/status";
 import { skipOptimizer } from "@/lib/image";
 import { compactNumber, showcaseChallenge } from "@/lib/seed/showcase";
 import { StatusPill } from "./StatusPill";
-import { FreeBadge } from "./FreeBadge";
+import { BriefBadge } from "./BriefBadge";
 
 export function ChallengeCover({ challenge, sizes, priority }: { challenge: Challenge; sizes: string; priority?: boolean }) {
   return challenge.coverImageUrl ? (
@@ -51,7 +51,7 @@ export function ChallengeCard({ challenge, now }: { challenge: Challenge; now: n
     <article data-testid="challenge-card" data-status={status} className="group flex flex-col overflow-hidden rounded-xl border border-ax-border bg-ax-dark transition-colors hover:border-ax-muted/60">
       <div className="relative aspect-[16/9] overflow-hidden">
         <ChallengeCover challenge={challenge} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
-        <FreeBadge className="absolute left-3 top-3 bg-ax-black/80" />
+        <BriefBadge className="absolute left-3 top-3 bg-ax-black/80" />
         <StatusPill status={status} className="absolute right-3 top-3" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3.5">

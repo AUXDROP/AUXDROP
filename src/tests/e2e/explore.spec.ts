@@ -23,6 +23,17 @@ test.describe("Explore", () => {
     expect(firstCard!.y).toBeLessThan(viewport.height);
 
     await expect(page.getByTestId("explore-intro")).toContainText("A home for game audio.");
+    await expect(page.getByTestId("explore-jobs")).toContainText("For studios");
+    await expect(page.getByTestId("explore-jobs")).toContainText("For creators");
+    await expect(page.getByRole("link", { name: /Find creators open to work/ })).toHaveAttribute("href", "/creators?open=1");
+
+    // Cards show game credit and creator-declared specs at a glance.
+    const glass = page.locator('[data-testid="project-card"]', { hasText: "Glass District (Dry / In-Game)" });
+    await expect(glass.getByTestId("card-game-credit")).toContainText("Glass District · Northwall Interactive");
+    await expect(glass.getByTestId("card-specs")).toContainText("Loops");
+    await expect(glass.getByTestId("card-specs")).toContainText("48 kHz · 24-bit");
+    await expect(glass.getByTestId("card-specs")).toContainText("FMOD Studio");
+    await expect(page.getByText(/\bFREE\b/)).toHaveCount(0);
 
     // Primary nav (left rail on desktop, bottom tab bar on phones): Explore | Projects | Creators | Challenges.
     const nav = page.getByRole("navigation", { name: "Primary" });
@@ -122,7 +133,7 @@ test.describe("Explore", () => {
     const rail = page.getByTestId("explore-rail");
     await expect(rail.getByRole("heading", { name: "Featured Creators" })).toBeVisible();
     // Challenges moved off the home page; the rail points studios at people open to work instead.
-    await expect(rail.getByTestId("free-badge")).toHaveCount(0);
+    await expect(rail.getByTestId("brief-badge")).toHaveCount(0);
     await rail.getByTestId("rail-open-to-work").getByRole("link", { name: "View all →" }).click();
     await expect(page).toHaveURL(/\/creators\?open=1$/);
     await expect(page.getByTestId("open-to-work-filter")).toHaveAttribute("aria-current", "page");

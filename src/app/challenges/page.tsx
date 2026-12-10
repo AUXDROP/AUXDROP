@@ -15,12 +15,12 @@ import { Avatar } from "@/components/profile/Avatar";
 import { FlameIcon, TrophyIcon } from "@/components/showcase/Showcase";
 import { Countdown } from "@/components/challenges/Countdown";
 import { StatusPill } from "@/components/challenges/StatusPill";
-import { FreeBadge } from "@/components/challenges/FreeBadge";
+import { BriefBadge } from "@/components/challenges/BriefBadge";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Free game audio challenges",
+  title: "Game audio briefs",
   description:
-    "Free game audio briefs on AUXDROP: UI sets, foley passes, loops, and stings that read like real game jobs. No entry fees, and eligible entries can join your portfolio.",
+    "Game audio briefs on AUXDROP: studio-style prompts for UI sets, foley passes, loops, and stings. Build portfolio pieces that show studios how you work.",
   path: "/challenges",
 });
 export const dynamic = "force-dynamic";
@@ -31,8 +31,8 @@ type Tab = (typeof TABS)[number];
 
 const STEPS = [
   "Pick an open prompt.",
-  "Make your track before the deadline.",
-  "Upload one audio entry (free).",
+  "Make your piece before the deadline.",
+  "Upload one audio entry. There are no entry fees.",
   "Add it to your portfolio when the challenge allows it.",
 ];
 
@@ -68,7 +68,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
       <header>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Challenges</h1>
         <p className="mt-1 max-w-2xl text-sm text-ax-silver sm:text-base">
-          Free game audio briefs that read like real jobs: UI sets, foley passes, loops, and stings. Entries can join your portfolio.
+          Studio-style game audio briefs: UI sets, foley passes, loops, and stings. Build portfolio pieces that show studios how you work.
         </p>
       </header>
 
@@ -84,7 +84,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#120d1c] via-[#120d1c]/90 to-[#120d1c]/10 md:via-[#120d1c]/80" />
           <div className="flex max-w-2xl flex-col gap-4 p-5 sm:p-7">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ax-silver">
-              <FreeBadge />
+              <BriefBadge />
               <StatusPill status={challengeStatus(spotlight, now)} />
               <span>{CATEGORY_LABELS[spotlight.category]}</span>
             </div>
@@ -127,7 +127,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
       ) : (
         <div className="rounded-lg border border-dashed border-ax-border px-6 py-14 text-center" data-testid="challenges-empty">
           <p className="font-display text-lg font-semibold">No open challenges right now</p>
-          <p className="mt-1 text-sm text-ax-silver">New free challenges are posted regularly. Check back soon.</p>
+          <p className="mt-1 text-sm text-ax-silver">New briefs are posted regularly. Check back soon.</p>
         </div>
       )}
 
@@ -170,7 +170,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-ax-border px-6 py-10 text-center text-sm text-ax-silver" data-testid="my-entries-empty">
-                You haven&apos;t entered a challenge yet. Pick an open one and submit a track. It&apos;s free.
+                You haven&apos;t entered a challenge yet. Pick an open brief and submit an entry.
               </p>
             )
           ) : listed.length > 0 ? (

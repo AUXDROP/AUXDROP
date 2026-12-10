@@ -18,7 +18,7 @@ import { Avatar } from "@/components/profile/Avatar";
 import { TrophyIcon } from "@/components/showcase/Showcase";
 import { LogoMark } from "@/components/brand/Logo";
 import { Countdown } from "@/components/challenges/Countdown";
-import { FreeBadge } from "@/components/challenges/FreeBadge";
+import { BriefBadge } from "@/components/challenges/BriefBadge";
 import { StatusPill } from "@/components/challenges/StatusPill";
 import { EntryCard } from "@/components/challenges/EntryCard";
 import { EnterChallengeForm } from "@/components/challenges/EnterChallengeForm";
@@ -32,8 +32,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!data) return { title: "Challenge not found", robots: { index: false } };
   const { challenge } = data;
   return pageMetadata({
-    title: `${challenge.title} · Free ${CATEGORY_LABELS[challenge.category]} challenge`,
-    description: metaDescription(`${challenge.prompt} Free to enter on AUXDROP.`),
+    title: `${challenge.title} · ${CATEGORY_LABELS[challenge.category]} game audio brief`,
+    description: metaDescription(`${challenge.prompt} A game audio brief on AUXDROP.`),
     path: `/challenges/${challenge.slug}`,
   });
 }
@@ -82,7 +82,7 @@ export default async function ChallengePage({ params }: { params: Params }) {
                 {showcase.series}
               </span>
             )}
-            <FreeBadge />
+            <BriefBadge />
             <StatusPill status={status} />
             <span>{CATEGORY_LABELS[challenge.category]}</span>
           </div>

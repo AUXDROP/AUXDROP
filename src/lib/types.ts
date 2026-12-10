@@ -136,6 +136,8 @@ export interface ExploreProject {
   creator: CreatorSummary;
   audio: AudioSource[];
   credits: ProjectCredit[];
+  /** Creator-declared game credit + technical facts (shown "as described by the creator"). */
+  gameAudio: GameAudioDetails;
 }
 
 /** The track the audio player loads: a project plus its playable sources. */
@@ -157,7 +159,6 @@ export interface ProjectDetail extends ExploreProject {
   productionNotes: string;
   daw: string | null;
   externalLinks: ExternalLink[];
-  gameAudio: GameAudioDetails;
 }
 
 export interface CreatorProfile {

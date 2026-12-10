@@ -2,7 +2,7 @@ import { getChallengeBySlug } from "@/lib/challenges/queries";
 import { CATEGORY_LABELS } from "@/lib/types";
 import { loadCoverDataUri, OG_SIZE, renderOgCard } from "@/lib/seo/og-image";
 
-export const alt = "Free challenge on AUXDROP";
+export const alt = "Game audio brief on AUXDROP";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
@@ -12,10 +12,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const { challenge } = data;
   const closes = new Date(challenge.endsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   return renderOgCard({
-    eyebrow: `Free challenge · ${CATEGORY_LABELS[challenge.category]}`,
+    eyebrow: `Game audio brief · ${CATEGORY_LABELS[challenge.category]}`,
     title: challenge.title,
     subtitle: challenge.prompt,
-    meta: [`Closes ${closes}`, "Free to enter"],
+    meta: [`Closes ${closes}`, "Portfolio piece"],
     image: await loadCoverDataUri(challenge.coverImageUrl),
   });
 }
