@@ -58,7 +58,7 @@ describe.skipIf(!url)("slice 3: challenges, promotion, profiles, search", () => 
         id,
         slug: `promoted-${id.slice(0, 8)}`,
         title: "Rhodes in the Rain",
-        category: "beat_production",
+        category: "game_music",
         genres: ["lo-fi"],
         cover_image_path: `${uid}/${id}-cover.png`,
         credits: [{ credited_name: "Lena Ortiz", role_label: "Mix", credited_username: "lena.mixes" }],
@@ -200,7 +200,7 @@ describe.skipIf(!url)("slice 3: challenges, promotion, profiles, search", () => 
         const id = randomUUID();
         await db.query(
           `insert into projects (id, creator_id, slug, title, category, ai_disclosure, cover_image_path)
-           values ($1, $2, $3, 'Mine', 'beat_production', 'Human-Performed', $4)`,
+           values ($1, $2, $3, 'Mine', 'game_music', 'Human-Performed', $4)`,
           [id, MIRA, `mine-${id.slice(0, 8)}`, `${MIRA}/${id}-c.png`],
         );
         await expect(
@@ -246,12 +246,12 @@ describe.skipIf(!url)("slice 3: challenges, promotion, profiles, search", () => 
         const { rows } = await search("nightshfit");
         expect(rows[0]).toMatchObject({ kind: "creator", key: "nightshift" });
         expect(rows.filter((r) => r.kind === "project").map((r) => r.key)).toEqual(expect.arrayContaining(["after-hours-tape", "neon-runner"]));
-        const drill = await search("drill");
-        expect(drill.rows[0]).toMatchObject({ kind: "project", key: "concrete-bloom" });
-        expect(drill.rows.map((r) => r.key)).not.toContain("drift-ambience-study");
+        const destruction = await search("destruction");
+        expect(destruction.rows[0]).toMatchObject({ kind: "project", key: "concrete-bloom" });
+        expect(destruction.rows.map((r) => r.key)).not.toContain("drift-ambience-study");
         expect((await search("a")).rows).toHaveLength(0);
         expect((await search("composer")).rows.filter((r) => r.kind === "creator").map((r) => r.key)).toEqual(
-          expect.arrayContaining(["arcscore", "foleyform"]),
+          expect.arrayContaining(["arcscore", "nightshift"]),
         );
       });
     });
@@ -260,7 +260,7 @@ describe.skipIf(!url)("slice 3: challenges, promotion, profiles, search", () => 
       await as(null, async () => {
         const dir = (role: string | null, loc: string | null, sort = "projects") =>
           db.query("select username, project_count from creator_directory($1, $2, 48, 0, $3)", [role, loc, sort]);
-        expect((await dir("composer", null)).rows.map((r) => r.username).sort()).toEqual(["arcscore", "foleyform"]);
+        expect((await dir("composer", null)).rows.map((r) => r.username).sort()).toEqual(["arcscore", "nightshift"]);
         expect((await dir(null, "tx")).rows.map((r) => r.username)).toEqual(["lena.mixes"]);
         const top = (await dir(null, null)).rows;
         expect(Number(top[0].project_count)).toBeGreaterThanOrEqual(Number(top.at(-1).project_count));

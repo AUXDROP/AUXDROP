@@ -40,7 +40,7 @@ async function upload(t: UploadTarget, bytes: Uint8Array, type: string) {
 
 const metadata = {
   title: "Night Drive",
-  category: "beat_production",
+  category: "game_music",
   aiDisclosure: "AI-Assisted",
   bpm: 92,
   daw: "Ableton Live 12",

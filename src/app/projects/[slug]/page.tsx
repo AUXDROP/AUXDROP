@@ -4,7 +4,7 @@ import { CopyLinkButton } from "@/components/profile/CopyLinkButton";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { metaDescription, pageMetadata } from "@/lib/seo/metadata";
-import { breadcrumbJsonLd, projectJsonLd } from "@/lib/seo/structured-data";
+import { breadcrumbJsonLd, isMusicCategory, projectJsonLd } from "@/lib/seo/structured-data";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getCreatorPortfolio, getProjectBySlug } from "@/lib/projects/queries";
 import { CATEGORY_LABELS, ROLE_LABELS } from "@/lib/types";
@@ -14,6 +14,7 @@ import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
 import { ReportButton } from "@/components/moderation/ReportButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { formatDuration } from "@/lib/validation/audio";
+import { hasGameCredit, specRows } from "@/lib/projects/specs";
 import { compactNumber, showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
 import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
 import { FollowButton } from "@/components/showcase/FollowButton";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const project = await getProjectBySlug((await params).slug);
   if (!project) return { title: "Project not found", robots: { index: false } };
   const category = CATEGORY_LABELS[project.category];
-  const facts = [category, ...project.genres.slice(0, 3), project.bpm ? `${project.bpm} BPM` : null, project.daw]
+  const facts = [category, project.gameAudio.gameTitle, ...project.genres.slice(0, 3), project.bpm ? `${project.bpm} BPM` : null, project.daw]
     .filter(Boolean)
     .join(" · ");
   return pageMetadata({
@@ -33,10 +34,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: metaDescription(
       project.description
         ? `${project.description} ${facts}.`
-        : `Listen to ${project.title}, a ${category.toLowerCase()} project by ${project.creator.displayName} (@${project.creator.username}) on AUXDROP. ${facts}.`,
+        : `Listen to ${project.title}, a ${category} project by ${project.creator.displayName} (@${project.creator.username}) on AUXDROP. ${facts}.`,
     ),
     path: `/projects/${project.slug}`,
-    type: "music.song",
+    type: isMusicCategory(project.category) ? "music.song" : "website",
   });
 }
 
@@ -52,6 +53,8 @@ export default async function ProjectPage({ params }: { params: Params }) {
   const stats = showcaseProjectStats(project.id);
   const showcase = showcaseCreator(project.creator.username);
   const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
+  const g = project.gameAudio;
+  const specs = specRows(g);
 
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-5 sm:px-6" data-testid="project-detail">
@@ -114,13 +117,13 @@ export default async function ProjectPage({ params }: { params: Params }) {
             <section aria-label="About this project" className="flex flex-col gap-5 rounded-xl border border-ax-border bg-ax-dark p-5">
               {project.description && (
                 <div>
-                  <h2 id="about-h" className="font-display mb-1.5 text-lg font-semibold">Track overview</h2>
+                  <h2 id="about-h" className="font-display mb-1.5 text-lg font-semibold">Overview</h2>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-description">{project.description}</p>
                 </div>
               )}
               {project.productionNotes && (
                 <div>
-                  <h2 id="notes-h" className="font-display mb-1.5 text-lg font-semibold">Production notes</h2>
+                  <h2 id="notes-h" className="font-display mb-1.5 text-lg font-semibold">Production &amp; implementation notes</h2>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-ax-silver" data-testid="project-notes">{project.productionNotes}</p>
                 </div>
               )}
@@ -175,7 +178,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
           {project.credits.length > 0 && (
             <section aria-labelledby="credits-h" className={panel}>
-              <h2 id="credits-h" className="font-display mb-2 text-base font-semibold">Track Credits &amp; Collaboration</h2>
+              <h2 id="credits-h" className="font-display mb-2 text-base font-semibold">Credits</h2>
               <ul className="flex flex-col gap-1.5" data-testid="credits">
                 {project.credits.map((c, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
@@ -191,12 +194,62 @@ export default async function ProjectPage({ params }: { params: Params }) {
             </section>
           )}
 
-          {project.daw && (
+          {hasGameCredit(g) && (
+            <section aria-labelledby="game-h" className={panel} data-testid="game-credit">
+              <h2 id="game-h" className="font-display mb-2 text-base font-semibold">Game credit</h2>
+              <dl className="flex flex-col gap-1.5 text-sm">
+                {g.gameTitle && (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ax-silver">Game</dt>
+                    <dd className="text-right font-semibold">{g.gameTitle}</dd>
+                  </div>
+                )}
+                {g.studioName && (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ax-silver">Studio</dt>
+                    <dd className="text-right font-semibold">{g.studioName}</dd>
+                  </div>
+                )}
+              </dl>
+              {g.gameUrl && (
+                <a href={g.gameUrl} target="_blank" rel="noopener noreferrer nofollow ugc"
+                  className="mt-3 inline-block rounded-full border border-ax-border px-3 py-1.5 text-sm font-semibold hover:border-ax-silver">
+                  View the game ↗
+                </a>
+              )}
+            </section>
+          )}
+
+          {specs.length > 0 && (
+            <section aria-labelledby="specs-h" className={panel} data-testid="tech-specs">
+              <h2 id="specs-h" className="font-display mb-2 text-base font-semibold">Technical specs</h2>
+              <dl className="flex flex-col gap-1.5 text-sm">
+                {specs.map((r) => (
+                  <div key={r.label} className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ax-silver">{r.label}</dt>
+                    <dd className="tabular font-semibold">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-xs text-ax-muted">As described by the creator.</p>
+            </section>
+          )}
+
+          {(project.daw || g.toolsUsed.length > 0) && (
             <section aria-labelledby="gear-h" className={panel}>
-              <h2 id="gear-h" className="font-display mb-2 text-base font-semibold">Production Gear &amp; DAW Tags</h2>
-              <p className="text-sm text-ax-silver">
-                DAW: <span className="font-semibold text-ax-white" data-testid="project-daw">{project.daw}</span>
-              </p>
+              <h2 id="gear-h" className="font-display mb-2 text-base font-semibold">Tools</h2>
+              {project.daw && (
+                <p className="text-sm text-ax-silver">
+                  DAW: <span className="font-semibold text-ax-white" data-testid="project-daw">{project.daw}</span>
+                </p>
+              )}
+              {g.toolsUsed.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Tools used" data-testid="project-tools">
+                  {g.toolsUsed.map((t) => (
+                    <li key={t} className="rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver">{t}</li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 
@@ -207,7 +260,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
 
           {project.externalLinks.length > 0 && (
             <section aria-labelledby="links-h" className={panel}>
-              <h2 id="links-h" className="font-display mb-2 text-base font-semibold">Listen elsewhere</h2>
+              <h2 id="links-h" className="font-display mb-2 text-base font-semibold">Links</h2>
               <ul className="flex flex-wrap gap-2">
                 {project.externalLinks.map((l) => (
                   <li key={l.url}>

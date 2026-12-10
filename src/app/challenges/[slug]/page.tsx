@@ -50,7 +50,7 @@ export default async function ChallengePage({ params }: { params: Params }) {
   const accounts = getBackendMode() !== "none";
   const showcase = showcaseChallenge(challenge.slug);
   const entryTotal = displayEntryCount(challenge);
-  const creators = showcase ? await listCreators({ sort: "projects", role: null, location: "" }) : [];
+  const creators = showcase ? await listCreators({ sort: "projects", role: null, location: "", openToWork: false }) : [];
   const judges = (showcase?.judges ?? []).flatMap((u) => creators.filter((c) => c.username === u));
   const contenders = SHOWCASE_LEADERBOARD.flatMap((l) => creators.filter((c) => c.username === l.username));
 

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { sceneSvg, SEED_SCENES } from "./seed-art.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { SEED_CREATORS, SEED_PROJECTS, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS } =
+const { SEED_CREATORS, SEED_PROJECTS, seedDisplayBpm, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS } =
   await import(path.join(root, "src/lib/seed/data.ts"));
 // Existing audio is kept (encoder output can differ between ffmpeg builds); pass --force to rebuild it.
 const FORCE = process.argv.includes("--force");
@@ -143,43 +143,50 @@ for (const c of SEED_CREATORS) {
     `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)`,
     `values ('00000000-0000-0000-0000-000000000000', ${q(c.id)}, 'authenticated', 'authenticated', ${q(`${c.username.replace(/\./g, "-")}@seed.auxdrop.invalid`)}, '', now(), '{"provider":"email","providers":["email"]}', ${q(JSON.stringify({ username: c.username, display_name: c.displayName }))}, now(), now())`,
     `on conflict (id) do nothing;`,
-    `insert into public.profiles (id, username, display_name, bio, location, roles)`,
-    `values (${q(c.id)}, ${q(c.username)}, ${q(c.displayName)}, ${q(c.bio)}, ${q(c.location)}, ${arr(c.roles)})`,
-    `on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;`,
+    `insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)`,
+    `values (${q(c.id)}, ${q(c.username)}, ${q(c.displayName)}, ${q(c.bio)}, ${q(c.location)}, ${arr(c.roles)}, ${c.openToWork})`,
+    `on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;`,
     "",
   );
 }
 for (const p of SEED_PROJECTS) {
+  const g = p.gameAudio ?? {};
   lines.push(
-    `insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)`,
-    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${p.bpm}, ${q(p.aiDisclosure)}, ${q(seedCoverPath(p.slug))}, ${p.playsCount}, ${q(p.createdAt)})`,
-    `on conflict (id) do nothing;`,
+    `insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,`,
+    `  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)`,
+    `values (${q(p.id)}, ${q(p.creatorId)}, ${q(p.slug)}, ${q(p.title)}, ${q(p.description)}, ${q(p.productionNotes)}, ${q(p.category)}, ${arr(p.genres)}, ${seedDisplayBpm(p) ?? "null"}, ${q(p.aiDisclosure)}, ${q(seedCoverPath(p.slug))}, ${p.playsCount}, ${q(p.createdAt)},`,
+    `  ${q(g.gameTitle)}, ${q(g.studioName)}, ${q(g.gameUrl)}, ${arr(g.toolsUsed ?? [])}, ${g.loopable ?? "null"}, ${g.sampleRateHz ?? "null"}, ${g.bitDepth ?? "null"}, ${q(g.channelLayout)})`,
+    // Re-running the seed refreshes sample rows (older seeds used music-era titles).
+    `on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,`,
+    `  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,`,
+    `  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,`,
+    `  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;`,
+    `delete from public.audio_media where project_id = ${q(p.id)};`,
+    `delete from public.project_credits where project_id = ${q(p.id)};`,
   );
   p.audio.forEach((a) => {
     lines.push(
       `insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)`,
-      `values (${q(p.id)}, ${q(a.variant)}, ${q(a.label)}, ${q(`/seed/audio/${p.slug}-${a.variant}.${AUDIO_EXT}`)}, ${q(AUDIO_EXT === "mp3" ? "audio/mpeg" : "audio/wav")}, 0, ${a.durationSeconds})`,
-      `on conflict (project_id, variant) do nothing;`,
+      `values (${q(p.id)}, ${q(a.variant)}, ${q(a.label)}, ${q(`/seed/audio/${p.slug}-${a.variant}.${AUDIO_EXT}`)}, ${q(AUDIO_EXT === "mp3" ? "audio/mpeg" : "audio/wav")}, 0, ${a.durationSeconds});`,
     );
   });
   p.credits.forEach((c, i) => {
     lines.push(
       `insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)`,
-      `select ${q(p.id)}, ${q(c.creatorId ?? null)}, ${q(c.name)}, ${q(c.role)}, ${i}`,
-      `where not exists (select 1 from public.project_credits where project_id = ${q(p.id)} and sort_order = ${i});`,
+      `values (${q(p.id)}, ${q(c.creatorId ?? null)}, ${q(c.name)}, ${q(c.role)}, ${i});`,
     );
   });
   lines.push("");
 }
-// Challenges are SQL-managed (no admin UI yet). Re-running the seed refreshes
-// their windows relative to now(), which keeps a demo database lively.
+// Re-running the seed refreshes the sample challenge windows relative to now(),
+// which keeps a demo database lively. Real challenges are managed at /admin/challenges.
 const days = (n) => `now() + interval '${n} days'`;
-lines.push("-- Challenges (edit or add rows here or in the SQL Editor; there is no admin UI yet).");
+lines.push("-- Sample challenges (game-audio briefs). Real ones are managed at /admin/challenges.");
 for (const c of SEED_CHALLENGES) {
   lines.push(
     "insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)",
     `values (${q(c.id)}, ${q(c.slug)}, ${q(c.title)}, ${q(c.prompt)}, ${q(c.rules)}, ${q(c.category)}, ${q(seedChallengeCoverPath(c))}, ${c.allowPortfolioPromotion}, ${days(c.startsInDays)}, ${days(c.endsInDays)})`,
-    "on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,",
+    "on conflict (id) do update set slug = excluded.slug, title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,",
     "  cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;",
   );
 }
@@ -191,7 +198,7 @@ for (const e of SEED_CHALLENGE_ENTRIES) {
     "insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)",
     `select ${q(e.id)}, c.id, ${q(e.creatorId)}, ${q(e.title)}, ${q(e.notes)}, ${q(e.aiDisclosure)}, ${q(seedEntryAudioPath(e))}, 'audio/mpeg', 0, ${e.durationSeconds}, ${days(startById.get(e.challengeId))} + interval '${e.enteredAfterHours} hours'`,
     `from public.challenges c where c.slug = ${q(slugById.get(e.challengeId))}`,
-    "on conflict (challenge_id, creator_id) do nothing;",
+    "on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;",
   );
 }
 lines.push("", "commit;", "");

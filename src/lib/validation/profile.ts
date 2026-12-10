@@ -20,6 +20,8 @@ export const profileSchema = z.object({
     .default([])
     .transform((r) => [...new Set(r)]),
   externalLinks: z.array(externalLinkSchema).max(8, "Up to 8 links").default([]),
+  /** Shown as an "Open to work" badge and used by the /creators filter. */
+  openToWork: z.boolean().default(false),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 

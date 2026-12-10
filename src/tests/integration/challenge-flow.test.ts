@@ -27,7 +27,7 @@ import { limiter } from "@/lib/rate-limit";
 import { PUT as uploadRoute } from "@/app/api/local-storage/route";
 import { PNG_1PX, makeWav } from "../helpers/media-fixtures";
 
-const OPEN = SEED_CHALLENGES.find((c) => c.slug === "flip-the-rhodes")!;
+const OPEN = SEED_CHALLENGES.find((c) => c.slug === "cozy-farm-ui-set")!;
 const UPCOMING = SEED_CHALLENGES.find((c) => c.slug === "cinematic-sting")!;
 const CLOSED = SEED_CHALLENGES.find((c) => c.slug === "night-drive-mixdown")!;
 
@@ -75,7 +75,7 @@ async function promote(uid: string, submissionId: string, title = "Rhodes Flip (
     submissionId,
     projectId,
     artworkPath: prep.target.path,
-    metadata: { title, category: "beat_production", genres: ["lo-fi"], bpm: 90, aiDisclosure: "Human-Performed" },
+    metadata: { title, category: "game_music", genres: ["lo-fi"], bpm: 90, aiDisclosure: "Human-Performed" },
   });
   return { prep, result, projectId };
 }

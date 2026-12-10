@@ -1,6 +1,6 @@
 # AUXDROP
 
-Portfolio-first discovery, showcase, and free-challenge platform for music creators (`auxdrop.com`).
+Portfolio-first discovery and showcase platform for indie game audio: sound designers, game composers, foley artists, and audio implementers (`auxdrop.com`).
 
 **Start with [`CLAUDE.md`](CLAUDE.md)**: product rules, design tokens, tech baseline, commands, and the Supabase + Vercel setup checklist.
 

@@ -12,7 +12,7 @@ describe("slugify", () => {
 });
 
 describe("projectInputSchema", () => {
-  const base = { title: "Track", category: "session", aiDisclosure: "Human-Performed" } as const;
+  const base = { title: "Track", category: "foley", aiDisclosure: "Human-Performed" } as const;
 
   it("accepts a minimal valid project and applies defaults", () => {
     const r = projectInputSchema.parse(base);
@@ -39,9 +39,9 @@ describe("parseExploreParams", () => {
     expect(parseExploreParams({})).toEqual({ sort: "trending", category: null, q: "" });
   });
   it("reads valid params and ignores invalid ones", () => {
-    expect(parseExploreParams({ sort: "latest", category: "vocals", q: "  soul " })).toEqual({
+    expect(parseExploreParams({ sort: "latest", category: "foley", q: "  soul " })).toEqual({
       sort: "latest",
-      category: "vocals",
+      category: "foley",
       q: "soul",
     });
     expect(parseExploreParams({ sort: "random", category: "polka", q: ["a", "b"] })).toEqual({

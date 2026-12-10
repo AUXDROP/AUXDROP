@@ -63,41 +63,41 @@ const img = (kind: "avatar" | "banner", u: string) => `/seed/showcase/${kind}-${
 const CREATORS: Record<string, Omit<ShowcaseCreator, "avatarUrl" | "bannerUrl">> = {
   nightshift: {
     verified: true, followers: 18_400, likes: 32_000, challengeEntries: 12, challengeWins: 3, winRate: 75, memberSince: 2024,
-    badges: [{ label: "Pro Beatmaker", tone: "signal" }, { label: "Challenge Champion ×3", tone: "electric" }, { label: "Sound Designer", tone: "outline" }],
-    services: ["Exclusives available", "Custom beats & production", "Mixing & mastering"],
+    badges: [{ label: "Game Composer", tone: "signal" }, { label: "Brief Champion ×3", tone: "electric" }, { label: "Loop Specialist", tone: "outline" }],
+    services: ["Custom game music", "Seamless loops", "Adaptive layers"],
   },
   "lena.mixes": {
     verified: true, followers: 12_100, likes: 21_500, challengeEntries: 8, challengeWins: 2, winRate: 62, memberSince: 2024,
-    badges: [{ label: "Pro Engineer", tone: "signal" }, { label: "Challenge Champion ×2", tone: "electric" }],
-    services: ["Mixing & mastering", "Stem mixing"],
+    badges: [{ label: "Audio Implementer", tone: "signal" }, { label: "Brief Champion ×2", tone: "electric" }],
+    services: ["FMOD and Wwise integration", "In-game mixing"],
   },
   foleyform: {
     verified: true, followers: 9_800, likes: 15_200, challengeEntries: 5, challengeWins: 3, winRate: 58, memberSince: 2025,
-    badges: [{ label: "Sound Designer", tone: "signal" }, { label: "Challenge Champion ×3", tone: "electric" }],
+    badges: [{ label: "Sound Designer", tone: "signal" }, { label: "Brief Champion ×3", tone: "electric" }],
     services: ["Game & UI audio", "Trailer sound design"],
   },
   arcscore: {
     verified: true, followers: 14_200, likes: 18_900, challengeEntries: 9, challengeWins: 4, winRate: 66, memberSince: 2024,
-    badges: [{ label: "Composer", tone: "signal" }, { label: "Challenge Champion ×4", tone: "electric" }],
-    services: ["Film & game scoring", "Orchestral mockups"],
+    badges: [{ label: "Composer", tone: "signal" }, { label: "Brief Champion ×4", tone: "electric" }],
+    services: ["Game & trailer scoring", "Orchestral mockups"],
   },
   "mira.vox": {
     verified: false, followers: 6_400, likes: 9_700, challengeEntries: 4, challengeWins: 1, winRate: 40, memberSince: 2025,
-    badges: [{ label: "Vocalist", tone: "signal" }, { label: "Songwriter", tone: "outline" }],
-    services: ["Toplines", "Session vocals"],
+    badges: [{ label: "Dialogue Editor", tone: "signal" }, { label: "Creature Voices", tone: "outline" }],
+    services: ["Dialogue editing", "Creature vocal design"],
   },
   keysforhire: {
     verified: false, followers: 5_100, likes: 7_800, challengeEntries: 6, challengeWins: 1, winRate: 35, memberSince: 2025,
-    badges: [{ label: "Session Musician", tone: "signal" }],
-    services: ["Remote keys & bass sessions"],
+    badges: [{ label: "Foley Artist", tone: "signal" }],
+    services: ["Footsteps & cloth passes", "Prop foley"],
   },
 };
 
 const CHALLENGES: Record<string, ShowcaseChallenge> = {
-  "flip-the-rhodes": { series: "The 60-Minute Beat Challenge #18", entries: 342, interested: 1_200, prize: "Featured Spotlight + Explore Feature", judges: ["arcscore", "lena.mixes"] },
-  "one-minute-foley": { series: "Sound Design Sprint #6", entries: 184, interested: 640, prize: "Featured Spotlight", judges: ["foleyform"] },
-  "cinematic-sting": { series: "Film & Game Audio #4", entries: 0, interested: 800, prize: "Featured Spotlight", judges: ["arcscore"] },
-  "night-drive-mixdown": { series: "Mix Challenge #11", entries: 412, interested: 900, prize: "Featured Spotlight", winner: "lena.mixes", judges: ["nightshift"] },
+  "cozy-farm-ui-set": { series: "Game Audio Brief #18", entries: 342, interested: 1_200, prize: "Featured Spotlight + Explore Feature", judges: ["arcscore", "lena.mixes"] },
+  "one-minute-foley": { series: "Foley Brief #6", entries: 184, interested: 640, prize: "Featured Spotlight", judges: ["foleyform"] },
+  "cinematic-sting": { series: "Game Music Brief #4", entries: 0, interested: 800, prize: "Featured Spotlight", judges: ["arcscore"] },
+  "night-drive-mixdown": { series: "Adaptive Music Brief #11", entries: 412, interested: 900, prize: "Featured Spotlight", winner: "lena.mixes", judges: ["nightshift"] },
 };
 
 /** Top contenders across recent challenges (sample content only). */

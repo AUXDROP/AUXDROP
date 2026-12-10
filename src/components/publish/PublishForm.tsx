@@ -7,7 +7,18 @@ import { prepareUploadsAction, publishProjectAction } from "@/app/publish/action
 import { Field, inputClass } from "@/components/forms/Field";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { BackendMode } from "@/lib/backend";
-import { AI_DISCLOSURES, CATEGORY_LABELS, PROJECT_CATEGORIES, type AiDisclosure, type AudioVariant } from "@/lib/types";
+import {
+  AI_DISCLOSURES,
+  BIT_DEPTHS,
+  CATEGORY_LABELS,
+  CHANNEL_LABELS,
+  CHANNEL_LAYOUTS,
+  PROJECT_CATEGORIES,
+  SAMPLE_RATES,
+  type AiDisclosure,
+  type AudioVariant,
+} from "@/lib/types";
+import { formatSampleRate } from "@/lib/projects/specs";
 import {
   formatDuration,
   normalizeAudioType,
@@ -65,6 +76,14 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
   const [description, setDescription] = useState("");
   const [daw, setDaw] = useState("");
   const [notes, setNotes] = useState("");
+  const [gameTitle, setGameTitle] = useState("");
+  const [studioName, setStudioName] = useState("");
+  const [gameUrl, setGameUrl] = useState("");
+  const [tools, setTools] = useState("");
+  const [loopable, setLoopable] = useState<"" | "yes" | "no">("");
+  const [sampleRate, setSampleRate] = useState("");
+  const [bitDepth, setBitDepth] = useState("");
+  const [channels, setChannels] = useState("");
   const [ai, setAi] = useState<AiDisclosure | "">("");
   const [credits, setCredits] = useState<{ name: string; role: string; username: string }[]>([]);
   const [links, setLinks] = useState<{ label: string; url: string }[]>([]);
@@ -131,6 +150,14 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
       aiDisclosure: ai || undefined,
       credits: credits.map((c) => ({ creditedName: c.name, roleLabel: c.role, creditedUsername: c.username })),
       externalLinks: links,
+      gameTitle,
+      studioName,
+      gameUrl,
+      toolsUsed: parseTags(tools),
+      loopable: loopable === "" ? null : loopable === "yes",
+      sampleRateHz: sampleRate ? Number(sampleRate) : null,
+      bitDepth: bitDepth ? Number(bitDepth) : null,
+      channelLayout: channels || null,
     });
     const next: Record<string, string> = metadata.success ? {} : zodFieldErrors(metadata.error);
     if (!metadata.success) {
@@ -333,12 +360,12 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
                   ))}
                 </select>
               </Field>
-              <Field id="bpm" label="BPM" error={errors.bpm}>
-                <input id="bpm" inputMode="numeric" value={bpm} onChange={(e) => setBpm(e.target.value)} placeholder="e.g. 92" aria-invalid={!!errors.bpm} className={clsx(inputClass, "tabular")} />
+              <Field id="bpm" label="BPM" error={errors.bpm} hint="Music only">
+                <input id="bpm" inputMode="numeric" value={bpm} onChange={(e) => setBpm(e.target.value)} placeholder="e.g. 120" aria-invalid={!!errors.bpm} className={clsx(inputClass, "tabular")} />
               </Field>
             </div>
-            <Field id="tags" label="Genre / mood / tool tags" error={errors.genres} hint="Comma-separated, up to 8">
-              <input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="boom bap, lo-fi, sp-1200" className={inputClass} />
+            <Field id="tags" label="Genre / mood / style tags" error={errors.genres} hint="Comma-separated, up to 8">
+              <input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="sci-fi, footsteps, cozy" className={inputClass} />
             </Field>
           </div>
         </div>
@@ -347,14 +374,75 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
         </Field>
       </section>
 
-      {/* Studio notes */}
+      {/* Game credit */}
+      <section className={sectionClass} aria-labelledby="game-heading">
+        <div>
+          <h2 id="game-heading" className="font-display text-lg font-semibold">Game credit</h2>
+          <p className="mt-1 text-xs text-ax-muted">Optional. The game or studio this work was made for.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="gameTitle" label="Game" error={errors.gameTitle}>
+            <input id="gameTitle" value={gameTitle} maxLength={120} onChange={(e) => setGameTitle(e.target.value)} placeholder="Game title" className={inputClass} />
+          </Field>
+          <Field id="studioName" label="Studio" error={errors.studioName}>
+            <input id="studioName" value={studioName} maxLength={80} onChange={(e) => setStudioName(e.target.value)} placeholder="Studio or developer" className={inputClass} />
+          </Field>
+        </div>
+        <Field id="gameUrl" label="Game link" error={errors.gameUrl} hint="Store page, itch.io, or trailer (https://)">
+          <input id="gameUrl" type="url" inputMode="url" value={gameUrl} maxLength={500} onChange={(e) => setGameUrl(e.target.value)} placeholder="https://" aria-invalid={!!errors.gameUrl} className={inputClass} />
+        </Field>
+      </section>
+
+      {/* Studio notes + technical specs */}
       <section className={sectionClass} aria-labelledby="studio-heading">
         <h2 id="studio-heading" className="font-display text-lg font-semibold">Studio notes</h2>
-        <Field id="daw" label="DAW" error={errors.daw}>
-          <input id="daw" value={daw} maxLength={80} onChange={(e) => setDaw(e.target.value)} placeholder="Ableton Live 12, Logic Pro, FL Studio…" className={inputClass} />
-        </Field>
-        <Field id="notes" label="Production / signal-chain notes" error={errors.productionNotes}>
-          <textarea id="notes" rows={4} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Gear, plugins, techniques, mix decisions…" className={inputClass} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="daw" label="DAW" error={errors.daw}>
+            <input id="daw" value={daw} maxLength={80} onChange={(e) => setDaw(e.target.value)} placeholder="Reaper, Ableton Live, Pro Tools…" className={inputClass} />
+          </Field>
+          <Field id="tools" label="Tools used" error={errors.toolsUsed} hint="Comma-separated, up to 8">
+            <input id="tools" value={tools} onChange={(e) => setTools(e.target.value)} placeholder="FMOD Studio, Wwise, Unity, MetaSounds" className={inputClass} />
+          </Field>
+        </div>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-medium text-ax-white">Technical specs <span className="font-normal text-ax-muted">(optional)</span></legend>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Field id="loopable" label="Loops seamlessly" error={errors.loopable}>
+              <select id="loopable" value={loopable} onChange={(e) => setLoopable(e.target.value as "" | "yes" | "no")} className={inputClass}>
+                <option value="">Not set</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </Field>
+            <Field id="sampleRate" label="Sample rate" error={errors.sampleRateHz}>
+              <select id="sampleRate" value={sampleRate} onChange={(e) => setSampleRate(e.target.value)} className={clsx(inputClass, "tabular")}>
+                <option value="">Not set</option>
+                {SAMPLE_RATES.map((r) => (
+                  <option key={r} value={r}>{formatSampleRate(r)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field id="bitDepth" label="Bit depth" error={errors.bitDepth}>
+              <select id="bitDepth" value={bitDepth} onChange={(e) => setBitDepth(e.target.value)} className={clsx(inputClass, "tabular")}>
+                <option value="">Not set</option>
+                {BIT_DEPTHS.map((b) => (
+                  <option key={b} value={b}>{b}-bit</option>
+                ))}
+              </select>
+            </Field>
+            <Field id="channels" label="Channels" error={errors.channelLayout}>
+              <select id="channels" value={channels} onChange={(e) => setChannels(e.target.value)} className={inputClass}>
+                <option value="">Not set</option>
+                {CHANNEL_LAYOUTS.map((c) => (
+                  <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <p className="text-xs text-ax-muted">Describe the files you made. Don&apos;t list an engine as supported unless you tested it there.</p>
+        </fieldset>
+        <Field id="notes" label="Production / implementation notes" error={errors.productionNotes}>
+          <textarea id="notes" rows={4} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Recording, layering, processing, how it's implemented in-game…" className={inputClass} />
         </Field>
       </section>
 

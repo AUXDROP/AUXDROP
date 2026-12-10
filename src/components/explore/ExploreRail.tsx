@@ -2,10 +2,7 @@ import Link from "next/link";
 import type { ExploreProject } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/types";
 import { listCreators } from "@/lib/creators/queries";
-import { listChallenges } from "@/lib/challenges/queries";
-import { challengeStatus, formatDeadline } from "@/lib/challenges/status";
 import { Avatar } from "@/components/profile/Avatar";
-import { FreeBadge } from "@/components/challenges/FreeBadge";
 import { FollowButton } from "@/components/showcase/FollowButton";
 import { VerifiedBadge } from "@/components/showcase/Showcase";
 import { showcaseCreator } from "@/lib/seed/showcase";
@@ -28,16 +25,11 @@ export function topTags(projects: ExploreProject[], limit = 8): string[] {
 
 const panel = "rounded-xl border border-ax-border bg-ax-surface p-4";
 
-/** Explore right rail: featured creators, a free challenge, and popular tags. */
+/** Explore right rail: featured creators, creators open to work, and popular tags. */
 export async function ExploreRail({ projects }: { projects: ExploreProject[] }) {
-  const now = Date.now();
-  const [creators, challenges] = await Promise.all([
-    listCreators({ sort: "projects", role: null, location: "" }),
-    listChallenges(),
-  ]);
+  const creators = await listCreators({ sort: "projects", role: null, location: "", openToWork: false });
   const featured = creators.filter((c) => c.projectCount > 0).slice(0, 4);
-  const challenge =
-    challenges.find((c) => challengeStatus(c, now) === "open") ?? challenges.find((c) => challengeStatus(c, now) === "upcoming");
+  const openToWork = creators.filter((c) => c.openToWork && !featured.some((f) => f.id === c.id)).slice(0, 3);
   const tags = topTags(projects);
 
   return (
@@ -71,23 +63,25 @@ export async function ExploreRail({ projects }: { projects: ExploreProject[] }) 
         </section>
       )}
 
-      {challenge && (
-        <section
-          aria-labelledby="rail-challenge"
-          className="relative overflow-hidden rounded-xl border border-ax-border bg-[radial-gradient(ellipse_at_85%_20%,rgb(124_58_237/0.55),transparent_55%),linear-gradient(120deg,#191320,#111216)] p-5"
-        >
-          <FreeBadge className="inline-block px-2.5" />
-          <p className="mt-3 text-xs font-medium text-ax-silver">
-            {challengeStatus(challenge, now) === "open" ? `Open challenge · closes ${formatDeadline(challenge.endsAt)}` : `Upcoming · opens ${formatDeadline(challenge.startsAt)}`}
-          </p>
-          <h2 id="rail-challenge" className="font-display mt-1 text-xl font-bold leading-tight">{challenge.title}</h2>
-          <p className="mt-1.5 line-clamp-3 text-sm text-ax-white/80">{challenge.prompt}</p>
-          <Link
-            href={`/challenges/${challenge.slug}`}
-            className="mt-4 inline-block rounded-full bg-ax-white px-4 py-2 text-sm font-semibold text-ax-black hover:bg-ax-white/90"
-          >
-            View challenge →
-          </Link>
+      {openToWork.length > 0 && (
+        <section aria-labelledby="rail-open" className={panel} data-testid="rail-open-to-work">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 id="rail-open" className="font-display text-base font-semibold">Open to Work</h2>
+            <Link href="/creators?open=1" className="text-xs text-ax-silver hover:text-ax-white">View all →</Link>
+          </div>
+          <ul className="flex flex-col">
+            {openToWork.map((c) => (
+              <li key={c.id}>
+                <Link href={`/u/${c.username}`} className="-mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 hover:bg-ax-dark">
+                  <Avatar url={c.avatarUrl} name={c.displayName} size={32} username={c.username} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-ax-white">{c.displayName}</span>
+                    <span className="block truncate text-xs text-ax-silver">{c.roles.slice(0, 2).map((r) => ROLE_LABELS[r]).join(" · ")}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

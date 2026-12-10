@@ -11,9 +11,9 @@ import { VerifiedBadge } from "@/components/showcase/Showcase";
 import { showcaseCreator } from "@/lib/seed/showcase";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Find music producers, engineers, and composers",
+  title: "Find game sound designers, composers, and audio implementers",
   description:
-    "Discover music producers, beatmakers, mixing and mastering engineers, sound designers, composers, and session musicians on AUXDROP, filtered by role and location.",
+    "Find sound designers, game composers, foley artists, dialogue editors, and audio implementers on AUXDROP, filtered by role, location, and who is open to work.",
   path: "/creators",
 });
 export const dynamic = "force-dynamic";
@@ -28,6 +28,7 @@ function href(p: CreatorParams, patch: Partial<CreatorParams>) {
   if (n.sort !== "projects") qs.set("sort", n.sort);
   if (n.role) qs.set("role", n.role);
   if (n.location) qs.set("location", n.location);
+  if (n.openToWork) qs.set("open", "1");
   const s = qs.toString();
   return s ? `/creators?${s}` : "/creators";
 }
@@ -40,10 +41,10 @@ const pill = (active: boolean) =>
 
 export default async function CreatorsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = parseCreatorParams(await searchParams);
-  const filtered = Boolean(params.role || params.location);
+  const filtered = Boolean(params.role || params.location || params.openToWork);
   const [creators, everyone] = await Promise.all([
     listCreators(params),
-    filtered ? listCreators({ sort: "projects", role: null, location: "" }) : null,
+    filtered ? listCreators({ sort: "projects", role: null, location: "", openToWork: false }) : null,
   ]);
   const all = everyone ?? creators;
   // Real locations from creator profiles, most common first.
@@ -57,7 +58,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
       <div className="flex min-w-0 flex-col gap-5">
       <header>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Creators Directory</h1>
-        <p className="mt-1 text-sm text-ax-silver sm:text-base">Discover music artists, beatmakers, sound designers, and mixing engineers.</p>
+        <p className="mt-1 text-sm text-ax-silver sm:text-base">Find sound designers, game composers, foley artists, and audio implementers.</p>
       </header>
       <div className="flex flex-col gap-3">
         <nav aria-label="Creator sort" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -69,6 +70,17 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
                 </Link>
               </li>
             ))}
+            <li aria-hidden className="mx-1 h-5 w-px shrink-0 bg-ax-border" />
+            <li>
+              <Link
+                href={href(params, { openToWork: !params.openToWork })}
+                aria-current={params.openToWork ? "page" : undefined}
+                className={pill(params.openToWork)}
+                data-testid="open-to-work-filter"
+              >
+                Open to work
+              </Link>
+            </li>
             <li aria-hidden className="mx-1 h-5 w-px shrink-0 bg-ax-border" />
             <li>
               <Link href={href(params, { role: null })} aria-current={!params.role ? "page" : undefined} className={pill(!params.role)}>
@@ -92,6 +104,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
         <form action="/creators" method="get" role="search" aria-label="Filter by location" className="flex max-w-md gap-2">
           {params.sort !== "projects" && <input type="hidden" name="sort" value={params.sort} />}
           {params.role && <input type="hidden" name="role" value={params.role} />}
+          {params.openToWork && <input type="hidden" name="open" value="1" />}
           <label htmlFor="location-filter" className="sr-only">Location</label>
           <input
             id="location-filter"
@@ -105,9 +118,10 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
         </form>
       </div>
 
-      {(params.role || params.location) && (
+      {filtered && (
         <p className="text-sm text-ax-muted" data-testid="creator-summary">
           <span className="tabular">{creators.length}</span> {creators.length === 1 ? "creator" : "creators"}
+          {params.openToWork && <> · open to work</>}
           {params.role && <> · {ROLE_LABELS[params.role]}</>}
           {params.location && <> · near <span className="text-ax-white">&ldquo;{params.location}&rdquo;</span></>}
         </p>

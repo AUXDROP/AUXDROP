@@ -45,7 +45,7 @@ test.describe("reporting", () => {
   });
 
   test("challenge entries and profiles have a report button; your own profile doesn't", async ({ page }) => {
-    await page.goto("/challenges/flip-the-rhodes");
+    await page.goto("/challenges/cozy-farm-ui-set");
     const card = page.getByTestId("entries-grid").getByTestId("entry-card").first();
     await card.getByTestId("report-button").click();
     const dialog = card.getByTestId("report-dialog");
@@ -119,14 +119,14 @@ test.describe("admin area", () => {
     const form = page.getByTestId("challenge-form");
     await form.getByLabel("Title").fill(title);
     await form.getByLabel("Prompt").fill("Make a loop from one field recording.");
-    await form.getByLabel("Channel (where portfolio entries land)").selectOption("sound_design");
+    await form.getByLabel("Channel (where portfolio entries land)").selectOption("sfx");
     await expect(form.getByLabel("Opens")).not.toHaveValue("");
     await form.getByLabel("Closes").fill("2030-01-01T12:00");
     await form.getByTestId("save-challenge").click();
 
     await expect(page).toHaveURL(/\/admin\/challenges$/);
     const row = page.getByTestId("admin-challenge-row").filter({ hasText: title });
-    await expect(row).toContainText("Sound Design");
+    await expect(row).toContainText("SFX");
     await expect(row.getByTestId("challenge-status")).toHaveText("Open");
 
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-");

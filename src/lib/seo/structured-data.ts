@@ -1,4 +1,4 @@
-import type { Challenge, CreatorProfile, ExploreProject, ProjectDetail } from "../types";
+import type { Challenge, CreatorProfile, ExploreProject, ProjectCategory, ProjectDetail } from "../types";
 import { CATEGORY_LABELS, ROLE_LABELS } from "../types";
 import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "./metadata";
 
@@ -72,8 +72,14 @@ export function breadcrumbJsonLd(items: { name: string; path: string }[]): Json 
   };
 }
 
-/** A project page as a MusicRecording by its creator, with credits as contributors. */
+/** Music projects are MusicRecordings; SFX, UI, ambience, foley, and implementation work are AudioObjects. */
+export function isMusicCategory(c: ProjectCategory): boolean {
+  return c === "game_music" || c === "adaptive_music";
+}
+
+/** A project page by its creator, with credits as contributors (MusicRecording or AudioObject). */
 export function projectJsonLd(p: ProjectDetail): Json {
+  const music = isMusicCategory(p.category);
   const primary = p.audio.find((a) => a.variant === "primary") ?? p.audio[0];
   const contributors = p.credits
     .filter((c) => c.creditedUsername !== p.creator.username)
@@ -83,10 +89,16 @@ export function projectJsonLd(p: ProjectDetail): Json {
       ...(c.creditedUsername ? { url: absoluteUrl(`/u/${c.creditedUsername}`) } : {}),
       description: c.roleLabel,
     }));
-  const keywords = [CATEGORY_LABELS[p.category], ...p.genres, ...(p.daw ? [p.daw] : [])];
+  const keywords = [
+    CATEGORY_LABELS[p.category],
+    ...p.genres,
+    ...(p.daw ? [p.daw] : []),
+    ...p.gameAudio.toolsUsed,
+    ...(p.gameAudio.gameTitle ? [p.gameAudio.gameTitle] : []),
+  ];
   return {
     "@context": "https://schema.org",
-    "@type": "MusicRecording",
+    "@type": music ? "MusicRecording" : "AudioObject",
     "@id": absoluteUrl(`/projects/${p.slug}#recording`),
     name: p.title,
     url: absoluteUrl(`/projects/${p.slug}`),
@@ -96,9 +108,10 @@ export function projectJsonLd(p: ProjectDetail): Json {
     genre: p.genres.length ? p.genres : CATEGORY_LABELS[p.category],
     keywords: keywords.join(", "),
     duration: primary ? isoDuration(primary.durationSeconds) : undefined,
-    byArtist: personRef(p.creator),
+    ...(music ? { byArtist: personRef(p.creator) } : { creator: personRef(p.creator) }),
     ...(contributors.length ? { contributor: contributors } : {}),
-    ...(primary
+    ...(primary && !music ? { contentUrl: abs(primary.url), encodingFormat: primary.mimeType } : {}),
+    ...(primary && music
       ? { audio: { "@type": "AudioObject", contentUrl: abs(primary.url), encodingFormat: primary.mimeType, duration: isoDuration(primary.durationSeconds) } }
       : {}),
     isPartOf: { "@id": SITE_ID() },
@@ -127,7 +140,7 @@ export function creatorJsonLd(profile: CreatorProfile, projects: ExploreProject[
     ...(projects.length
       ? {
           hasPart: projects.slice(0, 12).map((p) => ({
-            "@type": "MusicRecording",
+            "@type": isMusicCategory(p.category) ? "MusicRecording" : "AudioObject",
             name: p.title,
             url: absoluteUrl(`/projects/${p.slug}`),
             image: abs(p.coverImageUrl),

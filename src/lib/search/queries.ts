@@ -1,5 +1,5 @@
 import "server-only";
-import type { CreatorProfile, CreatorRole, ExploreProject, SearchHit } from "../types";
+import type { CreatorProfile, CreatorRole, ExploreProject, GameAudioDetails, SearchHit } from "../types";
 import { ROLE_LABELS } from "../types";
 import { getBackendMode } from "../backend";
 import { createSupabasePublicClient } from "../supabase/server";
@@ -9,7 +9,7 @@ import { MIN_QUERY_LENGTH, SEARCH_THRESHOLD, normalizeQuery, scoreFields } from 
 
 const LIMIT = 24;
 
-/** Same weights as search_catalog() in migration 3. */
+/** Same weights as search_catalog() (migration 3, game fields added in migration 5). */
 export function scoreProject(q: string, p: ExploreProject): number {
   return scoreFields(q, [
     [p.title, 1],
@@ -29,8 +29,23 @@ export function scoreCreator(q: string, c: CreatorProfile): number {
   ]);
 }
 
+/** Game title / studio (0.85, substring or fuzzy on the title) and tools (0.75, substring). */
+function gameFieldScore(nq: string, q: string, g: GameAudioDetails | undefined): number {
+  if (!g) return 0;
+  const gameStudio = `${g.gameTitle ?? ""} ${g.studioName ?? ""}`.toLowerCase();
+  return Math.max(
+    gameStudio.includes(nq) ? 0.85 : 0,
+    g.toolsUsed.join(" ").toLowerCase().includes(nq) ? 0.75 : 0,
+    g.gameTitle ? scoreFields(q, [[g.gameTitle, 0.85]]) : 0,
+  );
+}
+
 /** In-memory fuzzy search (local/seed data). Description only counts as a substring hit, like the SQL. */
-export function searchLocal(q: string, projects: ExploreProject[], creators: CreatorProfile[]) {
+export function searchLocal(
+  q: string,
+  projects: (ExploreProject & { gameAudio?: GameAudioDetails })[],
+  creators: CreatorProfile[],
+) {
   const top = <T>(xs: { score: number; item: T }[]) =>
     xs.filter((x) => x.score > SEARCH_THRESHOLD).sort((a, b) => b.score - a.score).slice(0, LIMIT);
   const nq = normalizeQuery(q);
@@ -41,6 +56,7 @@ export function searchLocal(q: string, projects: ExploreProject[], creators: Cre
         score: Math.max(
           scoreFields(q, [[p.title, 1], [p.creator.displayName, 0.8], [p.creator.username, 0.8], [p.genres.join(" "), 0.85]]),
           p.description.toLowerCase().includes(nq) ? 0.6 : 0,
+          gameFieldScore(nq, q, p.gameAudio),
         ),
       })),
     ),
@@ -56,9 +72,13 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
   const supabase = await createSupabasePublicClient();
   if (!supabase) {
     const includeLocal = getBackendMode() === "local";
-    const r = searchLocal(q, getLocalProjectDetails(includeLocal).map(toExploreProject), getLocalCreatorProfiles(includeLocal));
+    const details = getLocalProjectDetails(includeLocal).map((d) => ({ ...toExploreProject(d), gameAudio: d.gameAudio }));
+    const r = searchLocal(q, details, getLocalCreatorProfiles(includeLocal));
     return {
-      projects: r.projects.map((x) => ({ kind: "project", score: x.score, project: x.item })),
+      projects: r.projects.map((x) => {
+        const { gameAudio: _omit, ...project } = x.item;
+        return { kind: "project", score: x.score, project };
+      }),
       creators: r.creators.map((x) => ({ kind: "creator", score: x.score, creator: x.item })),
     };
   }
@@ -76,13 +96,13 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
   const [projects, creatorRows] = await Promise.all([
     getProjectsByIds(projectIds),
     creatorIds.length
-      ? supabase.from("profiles").select("id, username, display_name, bio, location, avatar_url, banner_url, roles").in("id", creatorIds)
+      ? supabase.from("profiles").select("*").in("id", creatorIds)
       : Promise.resolve({ data: [] as never[] }),
   ]);
   const creatorsById = new Map<string, CreatorProfile>(
     ((creatorRows.data ?? []) as {
       id: string; username: string; display_name: string; bio: string; location: string | null;
-      avatar_url: string | null; banner_url: string | null; roles: CreatorRole[];
+      avatar_url: string | null; banner_url: string | null; roles: CreatorRole[]; open_to_work?: boolean;
     }[]).map((c) => [
       c.id,
       {
@@ -95,6 +115,7 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
         bannerUrl: profileImageUrl(c.banner_url),
         roles: c.roles,
         externalLinks: [],
+        openToWork: c.open_to_work === true,
       },
     ]),
   );

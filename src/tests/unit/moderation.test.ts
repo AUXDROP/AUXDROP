@@ -44,7 +44,7 @@ describe("challengeSchema", () => {
     title: "Flip It",
     prompt: "Do the thing.",
     rules: "Free entry.",
-    category: "beat_production",
+    category: "game_music",
     startsAt: "2026-12-01T10:00:00.000Z",
     endsAt: "2026-12-14T10:00:00.000Z",
   };

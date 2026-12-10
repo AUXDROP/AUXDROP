@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 import { getSiteUrl } from "../env";
 
 export const SITE_NAME = "AUXDROP";
-export const SITE_TITLE = "AUXDROP · Music portfolios, discovery, and free beat challenges";
+export const SITE_TITLE = "AUXDROP · Game audio portfolios for sound designers and composers";
 export const SITE_DESCRIPTION =
-  "AUXDROP is a portfolio-first home for music producers, beatmakers, mixing engineers, sound designers, and composers. Publish projects with audio, artwork, and credits, get discovered, and enter free beat challenges.";
+  "AUXDROP is a portfolio-first home for game audio: sound designers, game composers, foley artists, and audio implementers. Publish SFX, UI sounds, ambience, and game music with credits and technical specs, and get discovered by indie studios.";
 export const SITE_KEYWORDS = [
-  "music portfolio",
-  "producer portfolio",
-  "beatmaker",
-  "beat challenge",
-  "music producers",
-  "mixing and mastering",
-  "sound design",
-  "film and game audio",
-  "music creators",
-  "music collaboration",
+  "game audio portfolio",
+  "sound designer portfolio",
+  "game composer",
+  "game sound effects",
+  "UI sounds",
+  "ambience",
+  "foley",
+  "adaptive music",
+  "audio implementation",
+  "indie game audio",
 ];
 
 /** Absolute URL on the canonical site origin. */

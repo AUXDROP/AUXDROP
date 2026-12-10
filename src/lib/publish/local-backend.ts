@@ -11,6 +11,7 @@ import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES } from "../validation/audio";
 import { ARTWORK_BUCKET, type PublishBackend } from "./service";
 import { localChallengeRows } from "../challenges/local-source";
 import { challengeStatus } from "../challenges/status";
+import type { ChannelLayout } from "../types";
 
 const HOUR = 60 * 60 * 1000;
 export const LOCAL_UPLOADS_PER_HOUR = 40;
@@ -122,6 +123,16 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
         coverImagePath: row.cover_image_path,
         externalLinks: row.external_links,
         daw: row.daw,
+        gameAudio: {
+          gameTitle: row.game_title,
+          studioName: row.studio_name,
+          gameUrl: row.game_url,
+          toolsUsed: row.tools_used,
+          loopable: row.loopable,
+          sampleRateHz: row.sample_rate_hz,
+          bitDepth: row.bit_depth,
+          channelLayout: row.channel_layout as ChannelLayout | null,
+        },
         createdAt: new Date().toISOString(),
         playsCount: 0,
         audio: row.audio.map((a) => ({
@@ -236,6 +247,7 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
       prof.location = row.location;
       prof.roles = row.roles as never;
       prof.externalLinks = row.external_links;
+      prof.openToWork = row.open_to_work;
       if (row.avatar_url !== undefined) prof.avatarPath = row.avatar_url;
       if (row.banner_url !== undefined) prof.bannerPath = row.banner_url;
       return { ok: true, previous };

@@ -10,12 +10,20 @@ test.describe("/publish → /projects/[slug] → /u/[username]", () => {
     await expect(page.getByTestId("picked-primary")).toContainText("0:03");
     await page.getByLabel("Cover artwork").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
     await page.getByLabel("Title").fill(title);
-    await page.getByLabel("Channel").selectOption("beat_production");
+    await page.getByLabel("Channel", { exact: true }).selectOption("game_music");
     await page.getByLabel("BPM").fill("92");
-    await page.getByLabel("Genre / mood / tool tags").fill("lo-fi, boom bap");
+    await page.getByLabel("Genre / mood / style tags").fill("lo-fi, chase");
     await page.getByLabel("Description").fill("Late-night loop sketch.");
+    await page.getByLabel("Game", { exact: true }).fill("Night Drive Racer");
+    await page.getByLabel("Studio", { exact: true }).fill("Tiny Garage Games");
+    await page.getByLabel("Game link").fill("https://tinygarage.itch.io/night-drive-racer");
     await page.getByLabel("DAW").fill("Ableton Live 12");
-    await page.getByLabel("Production / signal-chain notes").fill("Tape saturation on the drum bus.");
+    await page.getByLabel("Tools used").fill("FMOD Studio, Unity");
+    await page.getByLabel("Loops seamlessly").selectOption("yes");
+    await page.getByLabel("Sample rate").selectOption("48000");
+    await page.getByLabel("Bit depth").selectOption("24");
+    await page.getByLabel("Channels", { exact: true }).selectOption("stereo");
+    await page.getByLabel("Production / implementation notes").fill("Tape saturation on the drum bus.");
     await page.getByLabel("AI-Assisted").check();
 
     await page.getByRole("button", { name: "+ Add credit" }).click();
@@ -35,6 +43,12 @@ test.describe("/publish → /projects/[slug] → /u/[username]", () => {
     await expect(page.getByTestId("project-daw")).toHaveText("Ableton Live 12");
     await expect(page.getByTestId("project-detail").getByTestId("ai-badge").first()).toHaveText("AI-Assisted");
     await expect(page.getByTestId("project-notes")).toHaveText("Tape saturation on the drum bus.");
+    await expect(page.getByTestId("game-credit")).toContainText("Night Drive Racer");
+    await expect(page.getByTestId("game-credit")).toContainText("Tiny Garage Games");
+    await expect(page.getByRole("link", { name: "View the game ↗" })).toHaveAttribute("href", "https://tinygarage.itch.io/night-drive-racer");
+    await expect(page.getByTestId("project-tools")).toHaveText(/FMOD Studio\s*Unity/);
+    const specs = page.getByTestId("tech-specs");
+    for (const t of ["Loops seamlessly", "Yes", "48 kHz", "24-bit", "Stereo"]) await expect(specs).toContainText(t);
     await expect(page.getByTestId("credits").getByRole("link", { name: "Lena Ortiz" })).toHaveAttribute("href", "/u/lena.mixes");
     await expect(page.getByRole("link", { name: "Bandcamp ↗" })).toHaveAttribute("href", "https://example.bandcamp.com/track/night-drive");
 
@@ -68,7 +82,7 @@ test.describe("/publish → /projects/[slug] → /u/[username]", () => {
     await page.locator("#audio-comparison_b-label").fill("Final Master");
     await page.getByLabel("Cover artwork").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
     await page.getByLabel("Title").fill(`Before After ${user.username.slice(-6)}`);
-    await page.getByLabel("Channel").selectOption("beat_production");
+    await page.getByLabel("Channel", { exact: true }).selectOption("game_music");
     await page.getByLabel("Human-Performed").check();
     await page.getByRole("button", { name: "Publish project" }).click();
     await expect(page).toHaveURL(/\/projects\/before-after-/, { timeout: 15_000 });

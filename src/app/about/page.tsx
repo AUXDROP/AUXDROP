@@ -5,15 +5,15 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMetadata({
   title: "About",
   description:
-    "AUXDROP is a portfolio and discovery home for independent music creators: publish your work, build a permanent body of work, get discovered, and enter free creative challenges.",
+    "AUXDROP is a portfolio and discovery home for independent game audio creators: publish your work, build a permanent body of work, and get discovered by indie studios.",
   path: "/about",
 });
 
 const PILLARS = [
-  { title: "Create", body: "Publish complete projects: audio, cover art, production notes, DAW and gear details, credits, and links." },
+  { title: "Create", body: "Publish complete projects: audio, cover art, game credits, technical specs, tools, notes, and credits." },
   { title: "Showcase", body: "Build a permanent body of work on a profile you can share anywhere." },
   { title: "Discover", body: "Browse by category, tag, and role, or search for creators and projects." },
-  { title: "Connect", body: "Credit collaborators and link to where your music lives, so people can find you." },
+  { title: "Connect", body: "Credit collaborators, mark yourself open to work, and link to your store, reel, or site." },
 ];
 
 export default function AboutPage() {
@@ -21,12 +21,12 @@ export default function AboutPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pb-32 pt-8 sm:px-6">
       <header>
         <h1 className="font-display text-3xl font-bold tracking-tight">
-          A home for music <span className="text-ax-signal">creators.</span>
+          A home for game <span className="text-ax-signal">audio.</span>
         </h1>
         <p className="mt-3 text-base leading-relaxed text-ax-silver">
-          AUXDROP is a portfolio and discovery platform for independent music creators. It starts with producers and
-          beatmakers and is growing to include mixing and mastering engineers, sound designers, film and game composers,
-          session musicians, vocalists, and songwriters.
+          AUXDROP is a portfolio and discovery platform for independent game audio creators: sound designers, game
+          composers, foley artists, dialogue editors, and audio implementers. Indie studios can hear the work, see how it
+          was made, and find people to work with.
         </p>
       </header>
 
@@ -40,14 +40,14 @@ export default function AboutPage() {
       </ul>
 
       <section aria-labelledby="free-h" className="rounded-xl border border-ax-border bg-ax-surface p-5">
-        <h2 id="free-h" className="font-display text-lg font-semibold">Free to join, free challenges</h2>
+        <h2 id="free-h" className="font-display text-lg font-semibold">Free to join</h2>
         <p className="mt-2 text-sm leading-relaxed text-ax-silver">
-          Creator accounts are free. Creative challenges are free to enter and exist to help you make new work. Eligible
-          entries can join your permanent portfolio instead of disappearing when the challenge ends. There are no entry
-          fees, cash prizes, or rankings.
+          Creator accounts are free. Challenges are free game audio briefs that help you make new work. Eligible entries
+          can join your permanent portfolio instead of disappearing when the challenge ends. There are no entry fees or
+          cash prizes.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ax-silver">
-          AUXDROP doesn&apos;t sell music or take payments. Link your projects to your own store, streaming, or release pages.
+          AUXDROP doesn&apos;t sell audio or take payments yet. Link your projects to your own store, itch.io page, or site.
         </p>
       </section>
 

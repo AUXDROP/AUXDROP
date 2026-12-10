@@ -21,6 +21,7 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
   const [bio, setBio] = useState(profile.bio);
   const [location, setLocation] = useState(profile.location ?? "");
   const [roles, setRoles] = useState<CreatorRole[]>(profile.roles);
+  const [openToWork, setOpenToWork] = useState(profile.openToWork);
   const [links, setLinks] = useState(profile.externalLinks.map((l) => ({ ...l })));
   const [avatar, setAvatar] = useState<ImageState>({ file: null, remove: false });
   const [banner, setBanner] = useState<ImageState>({ file: null, remove: false });
@@ -47,7 +48,7 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const parsed = profileSchema.safeParse({ displayName, bio, location: location || null, roles, externalLinks: links });
+    const parsed = profileSchema.safeParse({ displayName, bio, location: location || null, roles, externalLinks: links, openToWork });
     if (!parsed.success) {
       setErrors(zodFieldErrors(parsed.error));
       return;
@@ -172,6 +173,19 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
             })}
           </div>
         </fieldset>
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-ax-border p-3">
+          <input
+            id="openToWork"
+            type="checkbox"
+            checked={openToWork}
+            onChange={(e) => setOpenToWork(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[#22C55E]"
+          />
+          <span>
+            <span className="block text-sm font-medium">Open to work</span>
+            <span className="block text-xs text-ax-muted">Shows a badge on your profile and lists you under &ldquo;Open to work&rdquo; in Creators.</span>
+          </span>
+        </label>
       </section>
 
       <section className={section} aria-labelledby="plinks-h">

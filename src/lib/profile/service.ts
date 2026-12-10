@@ -68,6 +68,7 @@ export async function saveProfile(backend: PublishBackend, raw: unknown): Promis
     location: profile.location,
     roles: profile.roles,
     external_links: profile.externalLinks,
+    open_to_work: profile.openToWork,
     ...(avatar ? { avatar_url: avatar === "remove" ? null : avatar } : {}),
     ...(banner ? { banner_url: banner === "remove" ? null : banner } : {}),
   });

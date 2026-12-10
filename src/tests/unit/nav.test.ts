@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isActiveSection, visibleNavItems } from "@/components/layout/nav-config";
 
 describe("top navigation", () => {
-  it("shows Explore, Projects, Challenges, and Creators", () => {
-    expect(visibleNavItems().map((i) => i.label)).toEqual(["Explore", "Projects", "Challenges", "Creators"]);
+  it("shows Explore, Projects, Creators, then Challenges", () => {
+    expect(visibleNavItems().map((i) => i.label)).toEqual(["Explore", "Projects", "Creators", "Challenges"]);
   });
 
   it("marks the current section (Explore owns / and /explore)", () => {

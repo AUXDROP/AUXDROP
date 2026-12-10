@@ -6,9 +6,9 @@ import { getExploreProjects } from "@/lib/projects/queries";
 import { parseExploreParams } from "@/lib/validation/project";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Music projects by producers, engineers, and composers",
+  title: "Game audio projects: SFX, UI, ambience, and game music",
   description:
-    "Browse complete music projects on AUXDROP: beats, mixes, sound design, film and game cues, and vocals, with audio previews, production notes, and verified credits.",
+    "Browse game audio projects on AUXDROP: sound effects, UI audio, ambience, foley, game music, and adaptive music, with audio previews, technical specs, and credits.",
   path: "/projects",
 });
 
@@ -24,7 +24,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight">Projects</h1>
-          <p className="mt-1 text-sm text-ax-silver">Explore complete projects from music creators.</p>
+          <p className="mt-1 text-sm text-ax-silver">Sound effects, UI audio, ambience, foley, and game music from independent creators.</p>
         </div>
         <form role="search" action="/projects" className="relative w-full sm:w-80">
           <label htmlFor="projects-q" className="sr-only">Filter projects</label>

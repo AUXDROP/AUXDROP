@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
-  category: "music",
+  category: "games",
   creator: SITE_NAME,
   publisher: SITE_NAME,
   alternates: { canonical: "/" },
