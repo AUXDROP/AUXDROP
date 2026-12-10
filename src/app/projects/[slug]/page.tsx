@@ -11,10 +11,11 @@ import { CATEGORY_LABELS, ROLE_LABELS } from "@/lib/types";
 import { AiBadge } from "@/components/projects/AiBadge";
 import { ProjectCard, skipOptimizer, toPlayableTrack } from "@/components/projects/ProjectCard";
 import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
+import { StemMixer } from "@/components/projects/StemMixer";
 import { ReportButton } from "@/components/moderation/ReportButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { formatDuration } from "@/lib/validation/audio";
-import { hasGameCredit, specRows } from "@/lib/projects/specs";
+import { cardSpecChips, hasGameCredit, specRows } from "@/lib/projects/specs";
 import { compactNumber, showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
 import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
 import { FollowButton } from "@/components/showcase/FollowButton";
@@ -101,6 +102,16 @@ export default async function ProjectPage({ params }: { params: Params }) {
           </div>
 
           <ProjectPlayer track={track} />
+
+          {project.stems.length >= 2 && (
+            <StemMixer
+              ownerId={project.id}
+              title={project.title}
+              stems={project.stems}
+              defaultLoop={g.loopable ?? true}
+              specs={cardSpecChips(g, 3)}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {stats && (

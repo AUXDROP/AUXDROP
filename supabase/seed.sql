@@ -147,7 +147,7 @@ values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-0000000
 
 insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
   game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
-values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner (Chase Theme)', 'Synthwave chase music built in layers that come in as the pursuit heats up.', 'Three intensity layers on the same grid; the game raises an intensity parameter to bring in drums and lead.', 'adaptive_music', array['synthwave', 'chase']::text[], 118, 'AI-Assisted', '/seed/art/neon-runner.jpg', 164, '2026-12-06T08:10:00Z',
+values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner (Chase Theme)', 'Synthwave chase music built in layers that come in as the pursuit heats up.', 'Three intensity layers on the same grid; the game raises an intensity parameter to bring in drums and lead.', 'adaptive_music', array['synthwave', 'chase']::text[], 120, 'AI-Assisted', '/seed/art/neon-runner.jpg', 164, '2026-12-06T08:10:00Z',
   null, null, null, array['Ableton Live', 'Wwise']::text[], true, 48000, 24, 'stereo')
 on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
   category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
@@ -156,7 +156,15 @@ on conflict (id) do update set slug = excluded.slug, title = excluded.title, des
 delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000007';
 delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000007';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000007', 'primary', 'Full Intensity', '/seed/audio/neon-runner-primary.mp3', 'audio/mpeg', 0, 9);
+values ('00000000-0000-4000-b000-000000000007', 'primary', 'Full Intensity', '/seed/audio/neon-runner-primary.mp3', 'audio/mpeg', 0, 8);
+insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds, sort_order)
+values ('00000000-0000-4000-b000-000000000007', 'stem', 'Pad', '/seed/audio/neon-runner-stem1.flac', 'audio/flac', 0, 8, 0);
+insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds, sort_order)
+values ('00000000-0000-4000-b000-000000000007', 'stem', 'Bass', '/seed/audio/neon-runner-stem2.flac', 'audio/flac', 0, 8, 1);
+insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds, sort_order)
+values ('00000000-0000-4000-b000-000000000007', 'stem', 'Drums', '/seed/audio/neon-runner-stem3.flac', 'audio/flac', 0, 8, 2);
+insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds, sort_order)
+values ('00000000-0000-4000-b000-000000000007', 'stem', 'Lead', '/seed/audio/neon-runner-stem4.flac', 'audio/flac', 0, 8, 3);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
 values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'Nightshift', 'Composer', 0);
 

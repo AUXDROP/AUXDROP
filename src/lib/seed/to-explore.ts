@@ -33,6 +33,7 @@ export function getSeedExploreProjects(): ExploreProject[] {
         creditedUsername: cr.creatorId ? creators.get(cr.creatorId)?.username : undefined,
       })),
       gameAudio: { ...EMPTY_GAME_AUDIO, ...p.gameAudio },
+      stemCount: p.stems?.length ?? 0,
     };
   });
 }

@@ -97,6 +97,11 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
           <li className="rounded border border-ax-signal/40 bg-ax-signal/10 px-1.5 py-0.5 text-[11px] font-semibold text-ax-white">
             {CATEGORY_LABELS[project.category]}
           </li>
+          {project.stemCount >= 2 && (
+            <li className="rounded border border-ax-electric/50 bg-ax-electric/15 px-1.5 py-0.5 text-[11px] font-semibold text-ax-white" data-testid="card-stems">
+              {project.stemCount} stems
+            </li>
+          )}
           {chips.map((c) => (
             <li key={c} className="tabular rounded border border-ax-border px-1.5 py-0.5 text-[11px] text-ax-silver">
               {c}

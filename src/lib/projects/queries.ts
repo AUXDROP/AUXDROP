@@ -30,7 +30,7 @@ function localSource(): { projects: ProjectDetail[]; source: ProjectSource } {
 // latest migration is applied; newer columns are read as optional.
 const PROJECT_COLUMNS = `*,
   creator:profiles!projects_creator_id_fkey ( id, username, display_name, roles ),
-  audio:audio_media ( id, variant, label, storage_path, bucket, mime_type, duration_seconds ),
+  audio:audio_media ( * ),
   credits:project_credits ( credited_name, role_label, sort_order, profile:profiles ( username ) )`;
 
 /**
@@ -198,11 +198,23 @@ interface ProjectRow {
   bit_depth?: number | null;
   channel_layout?: string | null;
   creator: { id: string; username: string; display_name: string; roles: CreatorRole[] };
-  audio: { id: string; variant: AudioVariant; label: string; storage_path: string; bucket?: string | null; mime_type: string; duration_seconds: number }[];
+  /** All audio_media columns (\`*\`), so reads keep working before and after the stem migration. */
+  audio: {
+    id: string;
+    variant: AudioVariant | "stem";
+    label: string;
+    storage_path: string;
+    bucket?: string | null;
+    mime_type: string;
+    duration_seconds: number;
+    sort_order?: number | null;
+    default_gain?: number | null;
+  }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
 
 function toProjectDetail(r: ProjectRow): ProjectDetail {
+  const stemRows = r.audio.filter((a) => a.variant === "stem").sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   return {
     id: r.id,
     slug: r.slug,
@@ -216,7 +228,7 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
     createdAt: r.created_at,
     playsCount: r.plays_count,
     creator: { id: r.creator.id, username: r.creator.username, displayName: r.creator.display_name, roles: r.creator.roles },
-    audio: r.audio.map((a) => ({
+    audio: r.audio.filter((a): a is typeof a & { variant: AudioVariant } => a.variant !== "stem").map((a) => ({
       id: a.id,
       variant: a.variant,
       label: a.label,
@@ -230,6 +242,16 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
     productionNotes: r.production_notes ?? "",
     daw: r.daw,
     externalLinks: r.external_links ?? [],
+    stemCount: stemRows.length,
+    stems: stemRows.map((a) => ({
+      id: a.id,
+      label: a.label,
+      url: publicStorageUrl("project-audio", a.storage_path),
+      mimeType: a.mime_type,
+      durationSeconds: a.duration_seconds,
+      sortOrder: a.sort_order ?? 0,
+      defaultGain: a.default_gain ?? null,
+    })),
     gameAudio: {
       gameTitle: r.game_title ?? null,
       studioName: r.studio_name ?? null,

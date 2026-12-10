@@ -17,6 +17,7 @@ import {
   SAMPLE_RATES,
   type AiDisclosure,
   type AudioVariant,
+  MAX_STEMS,
 } from "@/lib/types";
 import { formatSampleRate } from "@/lib/projects/specs";
 import {
@@ -26,7 +27,14 @@ import {
   validateAudioFile,
   validateImageFile,
 } from "@/lib/validation/audio";
-import { DEFAULT_VARIANT_LABELS, parseTags, publishMetadataSchema, variantSetError } from "@/lib/validation/publish";
+import {
+  DEFAULT_VARIANT_LABELS,
+  parseTags,
+  publishMetadataSchema,
+  STEM_CLIENT_TOLERANCE_SECONDS,
+  stemSetError,
+  variantSetError,
+} from "@/lib/validation/publish";
 import { fieldErrors as zodFieldErrors } from "@/lib/auth/schemas";
 
 const AI_HELP: Record<AiDisclosure, string> = {
@@ -90,6 +98,7 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
   const [artwork, setArtwork] = useState<File | null>(null);
   const [abMode, setAbMode] = useState(false);
   const [audio, setAudio] = useState<Partial<Record<AudioVariant, AudioPick>>>({});
+  const [stems, setStems] = useState<AudioPick[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,6 +132,29 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
     if (!full.ok) return setError(key, full.error);
     setError(key);
     setAudio((a) => ({ ...a, [variant]: { file, type, durationSeconds, label: a[variant]?.label ?? DEFAULT_VARIANT_LABELS[variant] } }));
+  }
+
+  /** Adds stem files (layer order = pick order). Each gets the same checks as the main audio. */
+  async function onStems(list: FileList | null) {
+    const files = [...(list ?? [])];
+    if (files.length === 0) return;
+    if (stems.length + files.length > MAX_STEMS) return setError("stems", `Up to ${MAX_STEMS} stems.`);
+    const picked: AudioPick[] = [];
+    for (const file of files) {
+      const type = normalizeAudioType(file.name, file.type);
+      const pre = validateAudioFile({ name: file.name, type, size: file.size });
+      if (!pre.ok) return setError("stems", `${file.name}: ${pre.error}`);
+      let durationSeconds: number;
+      try {
+        durationSeconds = await measureDuration(file);
+      } catch {
+        return setError("stems", `${file.name}: couldn't read the duration. Try re-exporting it.`);
+      }
+      const label = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || `Stem ${stems.length + picked.length + 1}`;
+      picked.push({ file, type, durationSeconds, label });
+    }
+    setError("stems");
+    setStems((s) => [...s, ...picked]);
   }
 
   function onArtwork(file: File | undefined) {
@@ -170,6 +202,11 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
     for (const [variant, pick] of picks) if (!pick) next[`audio.${variant}`] = errors[`audio.${variant}`] ?? "Add an audio file";
     const variantErr = variantSetError(picks.filter(([, p]) => p).map(([v]) => v));
     if (variantErr && !Object.keys(next).some((k) => k.startsWith("audio."))) next.audio = variantErr;
+    const stemPicks = abMode ? [] : stems;
+    const stemErr =
+      stemSetError(stemPicks.map((s) => s.durationSeconds), STEM_CLIENT_TOLERANCE_SECONDS) ??
+      (stemPicks.some((s) => !s.label.trim()) ? "Name each stem" : null);
+    if (stemErr) next.stems = stemErr;
     setErrors(next);
     if (Object.keys(next).length > 0 || !metadata.success || !artwork) {
       setStatus(null);
@@ -189,6 +226,7 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
         projectId,
         artwork: { name: artwork.name, type: artworkType, size: artwork.size },
         audio: chosen.map((c) => ({ variant: c.variant, name: c.file.name, type: c.type, size: c.file.size, durationSeconds: c.durationSeconds })),
+        stems: stemPicks.map((s) => ({ name: s.file.name, type: s.type, size: s.file.size, durationSeconds: s.durationSeconds })),
       });
       if (!prep.ok) {
         setErrors(prep.fieldErrors ?? {});
@@ -201,6 +239,7 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
       const files: Record<string, { file: File; type: string }> = {
         artwork: { file: artwork, type: artworkType },
         ...Object.fromEntries(chosen.map((c) => [c.variant, { file: c.file, type: c.type }])),
+        ...Object.fromEntries(stemPicks.map((s, i) => [`stem${i + 1}`, { file: s.file, type: s.type }])),
       };
       const supabase = prep.targets.some((t) => t.token) ? createSupabaseBrowserClient() : null;
       let n = 0;
@@ -231,6 +270,7 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
           label: c.label,
           path: prep.targets.find((t) => t.slot === c.variant)!.path,
         })),
+        stems: stemPicks.map((s, i) => ({ label: s.label.trim(), path: prep.targets.find((t) => t.slot === `stem${i + 1}`)!.path })),
       });
       if (!result.ok) {
         setErrors({ ...(result.fieldErrors ?? {}), _form: result.error });
@@ -321,6 +361,63 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
           })}
         </div>
         {errors.audio && <p role="alert" className="text-xs text-status-error">{errors.audio}</p>}
+
+        {!abMode && (
+          <div className="flex flex-col gap-3 border-t border-ax-border pt-4" data-testid="stems-section">
+            <div>
+              <h3 className="text-sm font-semibold">Stems for the mixer (optional)</h3>
+              <p className="mt-0.5 text-xs text-ax-silver">
+                2 to {MAX_STEMS} layers exported from the same range, so they are exactly the same length (2 min max each). Listeners can solo, mute,
+                and blend them. Add them in intensity order: the first is the base layer, later ones come in as intensity rises. WAV or FLAC
+                keeps layers sample-aligned.
+              </p>
+            </div>
+            {stems.length > 0 && (
+              <ol className="flex flex-col gap-2">
+                {stems.map((s, i) => (
+                  <li key={`${s.file.name}-${i}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2" data-testid="stem-pick">
+                    <span className="tabular w-5 text-xs text-ax-muted">{i + 1}</span>
+                    <input
+                      aria-label={`Stem ${i + 1} name`}
+                      maxLength={40}
+                      value={s.label}
+                      onChange={(e) => setStems((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                      className={inputClass}
+                    />
+                    <span className="flex items-center gap-2">
+                      <span className="tabular hidden text-xs text-ax-silver sm:inline">{formatDuration(s.durationSeconds)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setStems((all) => all.filter((_, j) => j !== i))}
+                        aria-label={`Remove stem ${i + 1}`}
+                        className="rounded px-2 py-1 text-xs text-ax-silver hover:text-ax-white"
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {stems.length < MAX_STEMS && (
+              <Field id="stems" label="Add stems" error={errors.stems} hint="MP3, WAV, or FLAC · up to 25 MB each">
+                <input
+                  id="stems"
+                  type="file"
+                  multiple
+                  accept=".mp3,.wav,.flac,audio/mpeg,audio/wav,audio/x-wav,audio/flac"
+                  aria-invalid={!!errors.stems}
+                  onChange={(e) => {
+                    void onStems(e.target.files);
+                    e.target.value = "";
+                  }}
+                  className="text-sm text-ax-silver file:mr-3 file:rounded-md file:border-0 file:bg-ax-border file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ax-white"
+                />
+              </Field>
+            )}
+            {stems.length >= MAX_STEMS && errors.stems && <p role="alert" className="text-xs text-status-error">{errors.stems}</p>}
+          </div>
+        )}
       </section>
 
       {/* Artwork + basics */}

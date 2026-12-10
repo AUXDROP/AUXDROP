@@ -104,6 +104,21 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
       if (s.projects.has(row.id) || (await this.slugTaken(row.slug))) {
         return { ok: false, error: "A project with that title already exists. Try a different title." };
       }
+      // Stem rules (migration 6): 2..6 stems, unique order 0..5, 120 s each, and a main mix.
+      const stemRows = row.audio.filter((a) => a.variant === "stem");
+      if (stemRows.length > 0) {
+        const orders = stemRows.map((a) => a.sort_order ?? 0);
+        if (
+          stemRows.length < 2 ||
+          stemRows.length > 6 ||
+          new Set(orders).size !== orders.length ||
+          orders.some((o) => o < 0 || o > 5) ||
+          stemRows.some((a) => a.duration_seconds > 120) ||
+          !row.audio.some((a) => a.variant === "primary")
+        ) {
+          return { ok: false, error: "Some project details are out of range. Check the form and try again." };
+        }
+      }
       const since = Date.now() - HOUR;
       const recent = [...s.projects.values()].filter((p) => p.creatorId === userId && Date.parse(p.createdAt) > since).length;
       if (recent >= LOCAL_PROJECTS_PER_HOUR) return { ok: false, error: "You've hit the hourly publishing limit. Try again later." };
@@ -135,14 +150,30 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
         },
         createdAt: new Date().toISOString(),
         playsCount: 0,
-        audio: row.audio.map((a) => ({
-          id: `${row.id}:${a.variant}`,
-          variant: a.variant,
+        audio: row.audio.flatMap((a) =>
+          a.variant === "stem"
+            ? []
+            : [
+                {
+                  id: `${row.id}:${a.variant}`,
+                  variant: a.variant,
+                  label: a.label,
+                  storagePath: a.storage_path,
+                  mimeType: a.mime_type,
+                  fileSizeBytes: a.file_size_bytes,
+                  durationSeconds: a.duration_seconds,
+                },
+              ],
+        ),
+        stems: stemRows.map((a) => ({
+          id: `${row.id}:stem${a.sort_order ?? 0}`,
           label: a.label,
           storagePath: a.storage_path,
           mimeType: a.mime_type,
           fileSizeBytes: a.file_size_bytes,
           durationSeconds: a.duration_seconds,
+          sortOrder: a.sort_order ?? 0,
+          defaultGain: a.default_gain ?? null,
         })),
         credits: row.credits.map((c) => ({
           creditedName: c.credited_name,
