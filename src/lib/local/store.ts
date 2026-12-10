@@ -41,6 +41,12 @@ export interface LocalAudio {
   durationSeconds: number;
 }
 
+/** A mixer stem (audio_media variant 'stem'). */
+export interface LocalStem extends Omit<LocalAudio, "variant" | "bucket"> {
+  sortOrder: number;
+  defaultGain: number | null;
+}
+
 export interface LocalProject {
   id: string;
   creatorId: string;
@@ -60,6 +66,7 @@ export interface LocalProject {
   playsCount: number;
   sourceSubmissionId?: string | null;
   audio: LocalAudio[];
+  stems?: LocalStem[];
   credits: { creditedName: string; roleLabel: string; creditedUsername?: string }[];
 }
 

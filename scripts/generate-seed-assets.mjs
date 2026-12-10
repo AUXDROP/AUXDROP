@@ -47,7 +47,14 @@ const osc = (w, ph) => {
   return Math.sin(2 * Math.PI * x);
 };
 
-function synth(bpm, tone, seconds, seed) {
+/**
+ * opts.parts: render only these parts (stems); null = the classic mix.
+ * opts.lead: add the arpeggio lead (stem sets); opts.fade: false for seamless loops.
+ */
+function synth(bpm, tone, seconds, seed, opts = {}) {
+  const parts = opts.parts ?? null;
+  const on = (part) => (parts ? parts.includes(part) : part !== "lead" || !!opts.lead);
+  const fade = opts.fade ?? true;
   const t = TONES[tone];
   const rnd = seeded(seed);
   const n = Math.floor(SR * seconds);
@@ -64,21 +71,28 @@ function synth(bpm, tone, seconds, seed) {
     // pad chord
     let pad = (osc(t.wave, time * f) + osc(t.wave, time * f * 1.26) * 0.7 + osc(t.wave, time * f * 1.5) * 0.6) * 0.12;
     lp += (pad - lp) * t.bright;
-    let s = lp;
+    let s = on("pad") ? lp : 0;
     // kick on 1 and 3
     const kb = b % 2;
     const kt = (kb % 2) * beat;
-    if (kt < 0.25) s += Math.sin(2 * Math.PI * (50 + 90 * Math.exp(-kt * 30)) * kt) * Math.exp(-kt * 12) * 0.7;
-    // snare/clap on 2 and 4
+    if (kt < 0.25 && on("drums")) s += Math.sin(2 * Math.PI * (50 + 90 * Math.exp(-kt * 30)) * kt) * Math.exp(-kt * 12) * 0.7;
+    // snare/clap on 2 and 4 (random numbers are drawn either way, so every part stays on the same sequence)
     const st = ((b + 1) % 2) * beat;
-    if (st < 0.18) s += (rnd() * 2 - 1) * Math.exp(-st * 25) * 0.3;
+    if (st < 0.18) { const v = (rnd() * 2 - 1) * Math.exp(-st * 25) * 0.3; if (on("drums")) s += v; }
     // hats on 8ths
     const ht = ((b * 2) % 1) * beat / 2;
-    if (ht < 0.04) s += (rnd() * 2 - 1) * Math.exp(-ht * 120) * t.hat;
+    if (ht < 0.04) { const v = (rnd() * 2 - 1) * Math.exp(-ht * 120) * t.hat; if (on("drums")) s += v; }
     // bass
-    if (inBeat < beat * 0.8) s += osc("sine", time * f / 2) * 0.22;
-    // fade in/out
-    const env = Math.min(1, time / 0.05, (seconds - time) / 0.4);
+    if (inBeat < beat * 0.8 && on("bass")) s += osc("sine", time * f / 2) * 0.22;
+    // lead: 16th-note arpeggio over the chord (stem sets only)
+    if (on("lead")) {
+      const sixteenth = Math.floor(b * 4);
+      const lt = (b * 4 - sixteenth) * (beat / 4);
+      const step = [0, 4, 7, 12][sixteenth % 4];
+      s += osc("sq", time * f * 2 * 2 ** (step / 12)) * Math.exp(-lt * 18) * 0.12;
+    }
+    // fade in/out (skipped for seamless loops)
+    const env = fade ? Math.min(1, time / 0.05, (seconds - time) / 0.4) : 1;
     out[i] = Math.max(-1, Math.min(1, s * env));
   }
   return out;
@@ -94,13 +108,17 @@ function wav(samples) {
   return buf;
 }
 
-function writeAudio(base, data) {
-  if (!FORCE && existsSync(`${base}.${AUDIO_EXT}`)) return;
+// Stems are FLAC (sample-accurate, so loops and layers line up; MP3 adds encoder padding).
+export const STEM_EXT = hasFfmpeg ? "flac" : "wav";
+
+function writeAudio(base, data, ext = AUDIO_EXT) {
+  if (!FORCE && existsSync(`${base}.${ext}`)) return;
   mkdirSync(path.dirname(base), { recursive: true });
   {
     if (hasFfmpeg) {
       writeFileSync(`${base}.wav`, data);
-      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, "-codec:a", "libmp3lame", "-b:a", "96k", `${base}.mp3`]);
+      const codec = ext === "flac" ? ["-codec:a", "flac"] : ["-codec:a", "libmp3lame", "-b:a", "96k"];
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.wav`, ...codec, `${base}.${ext}`]);
       rmSync(`${base}.wav`);
     } else {
       writeFileSync(`${base}.wav`, data);
@@ -109,9 +127,22 @@ function writeAudio(base, data) {
 }
 
 for (const p of SEED_PROJECTS) {
+  const loopSet = !!p.stems?.length;
   for (const a of p.audio) {
-    writeAudio(path.join(audioDir, `${p.slug}-${a.variant}`), wav(synth(p.bpm, a.tone, a.durationSeconds, hash(p.slug))));
+    writeAudio(
+      path.join(audioDir, `${p.slug}-${a.variant}`),
+      wav(synth(p.bpm, a.tone, a.durationSeconds, hash(p.slug), loopSet ? { lead: true, fade: false } : {})),
+    );
   }
+  // Stems: same recipe and seed as the mix, one part each, so they line up and sum to it.
+  (p.stems ?? []).forEach((st, i) => {
+    const tone = p.audio[0].tone;
+    writeAudio(
+      path.join(audioDir, `${p.slug}-stem${i + 1}`),
+      wav(synth(p.bpm, tone, st.durationSeconds, hash(p.slug), { parts: [st.part], fade: false })),
+      STEM_EXT,
+    );
+  });
 }
 for (const e of SEED_CHALLENGE_ENTRIES) {
   const rel = seedEntryAudioPath(e).replace(/\.mp3$/, "");
@@ -168,6 +199,12 @@ for (const p of SEED_PROJECTS) {
     lines.push(
       `insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)`,
       `values (${q(p.id)}, ${q(a.variant)}, ${q(a.label)}, ${q(`/seed/audio/${p.slug}-${a.variant}.${AUDIO_EXT}`)}, ${q(AUDIO_EXT === "mp3" ? "audio/mpeg" : "audio/wav")}, 0, ${a.durationSeconds});`,
+    );
+  });
+  (p.stems ?? []).forEach((st, i) => {
+    lines.push(
+      `insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds, sort_order)`,
+      `values (${q(p.id)}, 'stem', ${q(st.label)}, ${q(`/seed/audio/${p.slug}-stem${i + 1}.${STEM_EXT}`)}, ${q(STEM_EXT === "flac" ? "audio/flac" : "audio/wav")}, 0, ${st.durationSeconds}, ${i});`,
     );
   });
   p.credits.forEach((c, i) => {

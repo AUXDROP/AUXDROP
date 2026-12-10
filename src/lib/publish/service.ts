@@ -24,6 +24,7 @@ import {
 import { mimeMatches, probeAudio, sniffType, type RangeReader } from "../validation/audio-metadata";
 import {
   DEFAULT_VARIANT_LABELS,
+  stemSetError,
   prepareUploadsSchema,
   publishPayloadSchema,
   type GameAudioInput,
@@ -73,12 +74,16 @@ export interface PublishRow {
   bit_depth: number | null;
   channel_layout: string | null;
   audio: {
-    variant: AudioVariant;
+    /** 'stem' rows are mixer layers (Stage 2); the rest feed the single-track player. */
+    variant: AudioVariant | "stem";
     label: string;
     storage_path: string;
     mime_type: string;
     file_size_bytes: number;
     duration_seconds: number;
+    /** Stems only: layer order 0..5. */
+    sort_order?: number;
+    default_gain?: number | null;
   }[];
   credits: { credited_name: string; role_label: string; credited_username: string | null }[];
 }
@@ -165,13 +170,17 @@ export async function prepareUploads(backend: PublishBackend, raw: unknown): Pro
     const fe = fieldErrors(parsed.error);
     return { ok: false, error: Object.values(fe)[0] ?? "Check your files.", fieldErrors: fe };
   }
-  const { projectId, artwork, audio } = parsed.data;
+  const { projectId, artwork, audio, stems } = parsed.data;
 
   const art = validateImageFile(artwork);
   if (!art.ok) return { ok: false, error: art.error, fieldErrors: { artwork: art.error } };
   for (const a of audio) {
     const v = validateAudioFile(a);
     if (!v.ok) return { ok: false, error: v.error, fieldErrors: { [`audio.${a.variant}`]: v.error } };
+  }
+  for (const [i, st] of stems.entries()) {
+    const v = validateAudioFile(st);
+    if (!v.ok) return { ok: false, error: `Stem ${i + 1}: ${v.error}`, fieldErrors: { stems: v.error } };
   }
 
   if (!backend.checkRateLimit()) {
@@ -186,14 +195,22 @@ export async function prepareUploads(backend: PublishBackend, raw: unknown): Pro
       bucket: AUDIO_BUCKET,
       path: storagePaths.projectAudio(uid, projectId, a.variant, a.name),
     })),
+    ...stems.map((st, i) => ({
+      slot: stemSlot(i),
+      bucket: AUDIO_BUCKET,
+      path: storagePaths.projectAudio(uid, projectId, stemSlot(i), st.name),
+    })),
   ];
 
   const logged = await backend.logUploads(entries);
   if (!logged.ok) return logged;
 
-  const targets = await backend.createUploadTargets(entries, [artwork.type, ...audio.map((a) => a.type)]);
+  const targets = await backend.createUploadTargets(entries, [artwork.type, ...audio.map((a) => a.type), ...stems.map((s) => s.type)]);
   return { ok: true, targets };
 }
+
+/** Upload slot + storage path prefix of the i-th stem (0-based): "stem1".."stem6". */
+export const stemSlot = (i: number) => `stem${i + 1}`;
 
 // ---------------------------------------------------------------------------
 
@@ -209,12 +226,12 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
     const fe = fieldErrors(parsed.error);
     return { ok: false, error: Object.values(fe)[0] ?? "Check the form.", fieldErrors: fe };
   }
-  const { projectId, metadata, artworkPath, audio } = parsed.data;
+  const { projectId, metadata, artworkPath, audio, stems } = parsed.data;
   const uid = backend.userId;
 
   const cleanup = async () => {
     await backend.remove(ARTWORK_BUCKET, [artworkPath]).catch(() => {});
-    await backend.remove(AUDIO_BUCKET, audio.map((a) => a.path)).catch(() => {});
+    await backend.remove(AUDIO_BUCKET, [...audio.map((a) => a.path), ...stems.map((s) => s.path)]).catch(() => {});
   };
   const fail = async (error: string, field?: string): Promise<Result<{ slug: string }>> => {
     await cleanup();
@@ -229,6 +246,11 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
   for (const a of audio) {
     if (!a.path.startsWith(`${uid}/${projectId}/${a.variant}-`) || a.path.includes("..")) {
       return { ok: false, error: "Audio upload not found. Please try again." };
+    }
+  }
+  for (const [i, st] of stems.entries()) {
+    if (!st.path.startsWith(`${uid}/${projectId}/${stemSlot(i)}-`) || st.path.includes("..")) {
+      return { ok: false, error: "Stem upload not found. Please try again." };
     }
   }
 
@@ -252,6 +274,26 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
     });
   }
 
+  // Stems: same file checks, then the set must line up (lengths from headers, not the client).
+  const exact: number[] = [];
+  for (const [i, st] of stems.entries()) {
+    const v = await verifyStoredAudio(backend, AUDIO_BUCKET, st.path);
+    if (!v.ok) return fail(`Stem ${i + 1}: ${v.error}`, "stems");
+    exact.push(v.exactSeconds);
+    audioRows.push({
+      variant: "stem",
+      label: st.label,
+      storage_path: st.path,
+      mime_type: v.mimeType,
+      file_size_bytes: v.size,
+      duration_seconds: v.durationSeconds,
+      sort_order: i,
+      default_gain: null,
+    });
+  }
+  const stemErr = stemSetError(exact);
+  if (stemErr) return fail(stemErr, "stems");
+
   let slug = slugify(metadata.title);
   if (await backend.slugTaken(slug)) slug = slugify(metadata.title, randomBytes(3).toString("hex"));
 
@@ -267,7 +309,9 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
 // Stored-file checks shared by publishing, challenge entries, promotion, and profiles.
 // ---------------------------------------------------------------------------
 
-export type VerifiedAudio = { ok: true; mimeType: string; size: number; durationSeconds: number } | { ok: false; error: string };
+export type VerifiedAudio =
+  | { ok: true; mimeType: string; size: number; durationSeconds: number; exactSeconds: number }
+  | { ok: false; error: string };
 
 /** Real size, format from magic bytes, and duration from the file header (never the client's numbers). */
 export async function verifyStoredAudio(backend: PublishBackend, bucket: string, path: string): Promise<VerifiedAudio> {
@@ -290,6 +334,7 @@ export async function verifyStoredAudio(backend: PublishBackend, bucket: string,
     mimeType: mime,
     size: st.size,
     durationSeconds: Math.min(MAX_AUDIO_SECONDS, Math.max(1, Math.round(probe.durationSeconds))),
+    exactSeconds: probe.durationSeconds,
   };
 }
 

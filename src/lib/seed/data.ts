@@ -29,6 +29,14 @@ export interface SeedAudio {
   durationSeconds: number;
 }
 
+/** One mixer layer for a seed project; audio at public/seed/audio/<slug>-stem<N>.mp3. */
+export interface SeedStem {
+  label: string;
+  /** Which part of the synth recipe this stem renders (scripts/generate-seed-assets.mjs). */
+  part: "pad" | "bass" | "drums" | "lead";
+  durationSeconds: number;
+}
+
 export interface SeedProject {
   id: string;
   slug: string;
@@ -49,6 +57,8 @@ export interface SeedProject {
   credits: { name: string; role: string; creatorId?: string }[];
   /** Optional game credit + technical specs (fictional, like the rest of the seed). */
   gameAudio?: Partial<GameAudioDetails>;
+  /** Optional mixer stems, in intensity order (first = always-on base layer). */
+  stems?: SeedStem[];
 }
 
 export const SEED_CREATORS: SeedCreator[] = [
@@ -139,11 +149,17 @@ export const SEED_PROJECTS: SeedProject[] = [
     id: P(7), slug: "neon-runner", creatorId: SEED_CREATORS[0]!.id,
     title: "Neon Runner (Chase Theme)", description: "Synthwave chase music built in layers that come in as the pursuit heats up.",
     productionNotes: "Three intensity layers on the same grid; the game raises an intensity parameter to bring in drums and lead.",
-    category: "adaptive_music", genres: ["synthwave", "chase"], bpm: 118, aiDisclosure: "AI-Assisted",
+    category: "adaptive_music", genres: ["synthwave", "chase"], bpm: 120, aiDisclosure: "AI-Assisted",
     palette: ["#7C3AED", "#FF3B30"], createdAt: "2026-12-06T08:10:00Z", playsCount: 164,
-    audio: [{ variant: "primary", label: "Full Intensity", tone: "bright", durationSeconds: 9 }],
+    audio: [{ variant: "primary", label: "Full Intensity", tone: "bright", durationSeconds: 8 }],
     credits: [{ name: "Nightshift", role: "Composer", creatorId: SEED_CREATORS[0]!.id }],
     gameAudio: { toolsUsed: ["Ableton Live", "Wwise"], loopable: true, sampleRateHz: 48000, bitDepth: 24, channelLayout: "stereo" },
+    stems: [
+      { label: "Pad", part: "pad", durationSeconds: 8 },
+      { label: "Bass", part: "bass", durationSeconds: 8 },
+      { label: "Drums", part: "drums", durationSeconds: 8 },
+      { label: "Lead", part: "lead", durationSeconds: 8 },
+    ],
   },
   {
     id: P(8), slug: "drift-ambience-study", creatorId: SEED_CREATORS[2]!.id,
@@ -267,5 +283,8 @@ export const SEED_PHOTO_COVERS = new Set([
   "after-hours-tape", "glass-district-before-after", "harbor-lights-theme", "neon-runner", "northern-gate-cue",
   "reactor-ui-pack", "challenge-night-drive-mixdown", "challenge-one-minute-foley",
 ]);
+/** Public path of a seed stem file (index = layer order). */
+export const seedStemPath = (slug: string, index: number) => `/seed/audio/${slug}-stem${index + 1}.flac`;
+
 export const seedCoverPath = (key: string) => `/seed/art/${key}.${SEED_PHOTO_COVERS.has(key) ? "jpg" : "svg"}`;
 export const seedChallengeCoverPath = (c: SeedChallenge) => seedCoverPath(`challenge-${c.slug}`);

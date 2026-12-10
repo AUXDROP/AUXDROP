@@ -115,6 +115,26 @@ export interface AudioSource {
   durationSeconds: number;
 }
 
+/**
+ * One layer of a stem set (Stage 2 mixer). Stems are stored as audio_media
+ * rows with variant 'stem' and are never part of the single-track player's
+ * sources; the mixer loads them only when someone opens it.
+ */
+export interface StemSource {
+  id: string;
+  label: string;
+  url: string;
+  mimeType: string;
+  durationSeconds: number;
+  /** Layer order, 0-based. The intensity slider brings layers in by this order. */
+  sortOrder: number;
+  /** Starting level 0..1 (null = full). */
+  defaultGain: number | null;
+}
+
+export const MAX_STEMS = 6;
+export const MAX_STEM_SECONDS = 120;
+
 export interface ProjectCredit {
   creditedName: string;
   roleLabel: string;
@@ -138,6 +158,8 @@ export interface ExploreProject {
   credits: ProjectCredit[];
   /** Creator-declared game credit + technical facts (shown "as described by the creator"). */
   gameAudio: GameAudioDetails;
+  /** Number of mixer stems (0 = none). The stems themselves load on the project page only. */
+  stemCount: number;
 }
 
 /** The track the audio player loads: a project plus its playable sources. */
@@ -159,6 +181,7 @@ export interface ProjectDetail extends ExploreProject {
   productionNotes: string;
   daw: string | null;
   externalLinks: ExternalLink[];
+  stems: StemSource[];
 }
 
 export interface CreatorProfile {

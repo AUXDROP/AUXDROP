@@ -3,7 +3,7 @@
  * (in "local" mode) projects published to the in-memory store.
  */
 import { type CreatorProfile, type ExploreProject, type ProjectDetail } from "../types";
-import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
+import { SEED_CREATORS, SEED_PROJECTS, seedStemPath } from "../seed/data";
 import { getSeedExploreProjects } from "../seed/to-explore";
 import { isLocallyHidden, localStore, type LocalProject } from "../local/store";
 import { publicStorageUrl } from "../storage-url";
@@ -67,6 +67,18 @@ function localProjectToDetail(p: LocalProject, creators: Map<string, CreatorProf
     daw: p.daw,
     externalLinks: p.externalLinks,
     gameAudio: p.gameAudio,
+    stemCount: p.stems?.length ?? 0,
+    stems: (p.stems ?? [])
+      .map((st) => ({
+        id: st.id,
+        label: st.label,
+        url: publicStorageUrl("project-audio", st.storagePath),
+        mimeType: st.mimeType,
+        durationSeconds: st.durationSeconds,
+        sortOrder: st.sortOrder,
+        defaultGain: st.defaultGain,
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
@@ -78,6 +90,15 @@ export function getLocalProjectDetails(includeLocal: boolean): ProjectDetail[] {
     productionNotes: seedById.get(p.id)?.productionNotes ?? "",
     daw: null,
     externalLinks: [],
+    stems: (seedById.get(p.id)?.stems ?? []).map((st, i) => ({
+      id: `${p.id}:stem${i}`,
+      label: st.label,
+      url: seedStemPath(p.slug, i),
+      mimeType: "audio/flac",
+      durationSeconds: st.durationSeconds,
+      sortOrder: i,
+      defaultGain: null,
+    })),
   }));
   const visible = (p: ProjectDetail) => !isLocallyHidden("project", p.id, p.creator.id);
   if (!includeLocal) return seed.filter(visible);
@@ -96,6 +117,6 @@ export function getLocalCreatorProfiles(includeLocal: boolean): CreatorProfile[]
 /** Strips detail-only fields so Explore payloads stay small. */
 export function toExploreProject(p: ProjectDetail): ExploreProject {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { productionNotes, daw, externalLinks, ...rest } = p;
+  const { productionNotes, daw, externalLinks, stems, ...rest } = p;
   return rest;
 }

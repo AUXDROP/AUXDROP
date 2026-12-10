@@ -3,7 +3,7 @@
  * actions. The database repeats the important limits as CHECK constraints.
  */
 import { z } from "zod";
-import { AUDIO_VARIANTS, BIT_DEPTHS, CHANNEL_LAYOUTS, SAMPLE_RATES, type AudioVariant } from "../types";
+import { AUDIO_VARIANTS, BIT_DEPTHS, CHANNEL_LAYOUTS, MAX_STEM_SECONDS, MAX_STEMS, SAMPLE_RATES, type AudioVariant } from "../types";
 import { USERNAME_PATTERN } from "../auth/schemas";
 import { aiDisclosureSchema, categorySchema, httpsUrlSchema } from "./project";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_IMAGE_BYTES } from "./audio";
@@ -118,6 +118,32 @@ export function variantSetError(variants: AudioVariant[]): string | null {
 
 const variantSchema = z.enum(AUDIO_VARIANTS);
 
+// ---------------------------------------------------------------------------
+// Stems (Stage 2 mixer): optional, 2 to 6 layers, each up to 120 s, all the
+// same length (the server re-checks lengths from the file headers).
+// ---------------------------------------------------------------------------
+
+/** Stems whose lengths differ by more than this can't stay in sync when looped. */
+export const STEM_SYNC_TOLERANCE_SECONDS = 0.05;
+
+/**
+ * Browsers report MP3 lengths a little loosely, so checks on client-measured
+ * durations use this wider tolerance; the server's header check uses the strict one.
+ */
+export const STEM_CLIENT_TOLERANCE_SECONDS = 0.25;
+
+export function stemSetError(durations: number[], tolerance = STEM_SYNC_TOLERANCE_SECONDS): string | null {
+  if (durations.length === 0) return null;
+  if (durations.length === 1) return "Add at least two stems, or remove the one you added.";
+  if (durations.length > MAX_STEMS) return `Up to ${MAX_STEMS} stems.`;
+  if (durations.some((d) => d > MAX_STEM_SECONDS + 0.5)) return "Each stem must be 2 minutes or shorter.";
+  const spread = Math.max(...durations) - Math.min(...durations);
+  if (spread > tolerance) return "All stems must be exactly the same length. Export them from the same session range.";
+  return null;
+}
+
+export const stemLabelSchema = z.string().trim().min(1, "Name each stem").max(40);
+
 const fileDescriptorSchema = z.object({
   name: z.string().min(1).max(255),
   type: z.string().max(100),
@@ -138,10 +164,24 @@ export const prepareUploadsSchema = z
       )
       .min(1)
       .max(3),
+    stems: z
+      .array(
+        fileDescriptorSchema.extend({
+          size: z.number().int().positive().max(MAX_AUDIO_BYTES, "Audio files must be 25 MB or smaller."),
+          durationSeconds: z.number().positive(),
+        }),
+      )
+      .max(MAX_STEMS, `Up to ${MAX_STEMS} stems.`)
+      .default([]),
   })
   .superRefine((v, ctx) => {
     const err = variantSetError(v.audio.map((a) => a.variant));
     if (err) ctx.addIssue({ code: "custom", path: ["audio"], message: err });
+    const stemErr = stemSetError(v.stems.map((s) => s.durationSeconds), STEM_CLIENT_TOLERANCE_SECONDS);
+    if (stemErr) ctx.addIssue({ code: "custom", path: ["stems"], message: stemErr });
+    if (v.stems.length > 0 && !v.audio.some((a) => a.variant === "primary")) {
+      ctx.addIssue({ code: "custom", path: ["audio"], message: "Stems need a main mix too." });
+    }
   });
 export type PrepareUploadsInput = z.infer<typeof prepareUploadsSchema>;
 
@@ -160,10 +200,18 @@ export const publishPayloadSchema = z
       )
       .min(1)
       .max(3),
+    stems: z
+      .array(z.object({ label: stemLabelSchema, path: z.string().min(1).max(300) }))
+      .max(MAX_STEMS, `Up to ${MAX_STEMS} stems.`)
+      .default([]),
   })
   .superRefine((v, ctx) => {
     const err = variantSetError(v.audio.map((a) => a.variant));
     if (err) ctx.addIssue({ code: "custom", path: ["audio"], message: err });
+    if (v.stems.length === 1) ctx.addIssue({ code: "custom", path: ["stems"], message: "Add at least two stems, or remove the one you added." });
+    if (v.stems.length > 0 && !v.audio.some((a) => a.variant === "primary")) {
+      ctx.addIssue({ code: "custom", path: ["audio"], message: "Stems need a main mix too." });
+    }
   });
 export type PublishPayload = z.input<typeof publishPayloadSchema>;
 
