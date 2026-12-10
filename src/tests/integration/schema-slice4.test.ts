@@ -244,7 +244,7 @@ describe.skipIf(!url)("slice 4: reports, moderation, admin challenges", () => {
         title: "Admin Made",
         prompt: "Make a beat.",
         rules: "Free entry.",
-        category: "sound_design",
+        category: "sfx",
         starts_at: new Date(Date.now() - 3600_000).toISOString(),
         ends_at: new Date(Date.now() + 86400_000).toISOString(),
         ...extra,

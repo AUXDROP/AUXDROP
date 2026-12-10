@@ -20,35 +20,35 @@ test.describe("/challenges", () => {
 
     await page.getByTestId("challenge-tab-upcoming").click();
     await expect(page).toHaveURL(/tab=upcoming/);
-    await expect(page.locator('[data-testid="challenge-card"][data-status="upcoming"]')).toContainText("Cinematic Sting");
+    await expect(page.locator('[data-testid="challenge-card"][data-status="upcoming"]')).toContainText("Studio Logo Sting");
     await page.getByTestId("challenge-tab-past").click();
-    await expect(page.locator('[data-testid="challenge-card"][data-status="closed"]')).toContainText("Night Drive Mixdown");
+    await expect(page.locator('[data-testid="challenge-card"][data-status="closed"]')).toContainText("Night Drive Chase Loop");
     await page.getByTestId("challenge-tab-mine").click();
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
   test("entries play through the single app-wide player", async ({ page }) => {
-    await page.goto("/challenges/flip-the-rhodes");
+    await page.goto("/challenges/cozy-farm-ui-set");
     await expect(page.getByTestId("challenge-detail")).toHaveAttribute("data-status", "open");
     await expect(page.getByTestId("challenge-rules")).toContainText("One entry per creator");
     const cards = page.getByTestId("entries-grid").getByTestId("entry-card");
-    await expect(cards.filter({ hasText: "Rhodes in the Rain" })).toBeVisible();
+    await expect(cards.filter({ hasText: "Harvest Menu Clicks" })).toBeVisible();
 
-    await cards.filter({ hasText: "Rhodes in the Rain" }).getByTestId("play-button").click();
-    await expect(cards.filter({ hasText: "Rhodes in the Rain" }).getByTestId("play-button")).toHaveAttribute("data-state", "playing");
+    await cards.filter({ hasText: "Harvest Menu Clicks" }).getByTestId("play-button").click();
+    await expect(cards.filter({ hasText: "Harvest Menu Clicks" }).getByTestId("play-button")).toHaveAttribute("data-state", "playing");
     let engine = await audioEngine(page);
     expect(engine.src).toContain("/seed/challenge/entry-0001.mp3");
 
-    await cards.filter({ hasText: "Keys Only" }).getByTestId("play-button").click();
-    await expect(cards.filter({ hasText: "Rhodes in the Rain" }).getByTestId("play-button")).not.toHaveAttribute("data-state", "playing");
+    await cards.filter({ hasText: "Barnyard Notifications" }).getByTestId("play-button").click();
+    await expect(cards.filter({ hasText: "Harvest Menu Clicks" }).getByTestId("play-button")).not.toHaveAttribute("data-state", "playing");
     engine = await audioEngine(page);
     expect(engine.src).toContain("/seed/challenge/entry-0003.mp3");
     expect(engine.count).toBe(1);
   });
 
   test("signed-out visitors are asked to sign in; closed and upcoming challenges take no entries", async ({ page }) => {
-    await page.goto("/challenges/flip-the-rhodes");
-    await expect(page.getByTestId("enter-signin")).toHaveAttribute("href", "/auth?next=%2Fchallenges%2Fflip-the-rhodes");
+    await page.goto("/challenges/cozy-farm-ui-set");
+    await expect(page.getByTestId("enter-signin")).toHaveAttribute("href", "/auth?next=%2Fchallenges%2Fcozy-farm-ui-set");
     await page.goto("/challenges/night-drive-mixdown");
     await expect(page.getByTestId("challenge-detail")).toHaveAttribute("data-status", "closed");
     await expect(page.getByTestId("enter-signin")).toHaveCount(0);
@@ -112,7 +112,7 @@ test.describe("/challenges", () => {
   });
 
   test("an entry can be withdrawn while the challenge is open", async ({ page }) => {
-    await signUp(page, "/challenges/flip-the-rhodes");
+    await signUp(page, "/challenges/cozy-farm-ui-set");
     await page.getByLabel("Your entry audio").setInputFiles({ name: "flip.wav", mimeType: "audio/wav", buffer: wav(2) });
     await expect(page.getByTestId("entry-picked")).toBeVisible();
     await page.getByLabel("AI-Assisted").check();

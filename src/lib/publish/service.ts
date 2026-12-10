@@ -26,6 +26,7 @@ import {
   DEFAULT_VARIANT_LABELS,
   prepareUploadsSchema,
   publishPayloadSchema,
+  type GameAudioInput,
   type PublishMetadata,
 } from "../validation/publish";
 import { fieldErrors } from "../auth/schemas";
@@ -63,6 +64,14 @@ export interface PublishRow {
   ai_disclosure: string;
   cover_image_path: string;
   external_links: { label: string; url: string }[];
+  game_title: string | null;
+  studio_name: string | null;
+  game_url: string | null;
+  tools_used: string[];
+  loopable: boolean | null;
+  sample_rate_hz: number | null;
+  bit_depth: number | null;
+  channel_layout: string | null;
   audio: {
     variant: AudioVariant;
     label: string;
@@ -100,6 +109,7 @@ export interface ProfileRow {
   location: string | null;
   roles: string[];
   external_links: { label: string; url: string }[];
+  open_to_work: boolean;
   /** Omitted = unchanged; null = cleared. */
   avatar_url?: string | null;
   banner_url?: string | null;
@@ -318,12 +328,27 @@ export function toRow(
     ai_disclosure: m.aiDisclosure,
     cover_image_path: coverPath,
     external_links: m.externalLinks,
+    ...gameAudioColumns(m),
     audio,
     credits: m.credits.map((c) => ({
       credited_name: c.creditedName,
       role_label: c.roleLabel,
       credited_username: c.creditedUsername ?? null,
     })),
+  };
+}
+
+/** The optional game credit + technical columns of a project row. */
+export function gameAudioColumns(m: GameAudioInput) {
+  return {
+    game_title: m.gameTitle,
+    studio_name: m.studioName,
+    game_url: m.gameUrl,
+    tools_used: m.toolsUsed,
+    loopable: m.loopable,
+    sample_rate_hz: m.sampleRateHz,
+    bit_depth: m.bitDepth,
+    channel_layout: m.channelLayout,
   };
 }
 

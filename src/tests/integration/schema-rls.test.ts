@@ -71,7 +71,7 @@ describe.skipIf(!url)("database schema + RLS", () => {
       as(LENA, () =>
         db.query(
           `insert into projects (creator_id, slug, title, category, ai_disclosure, cover_image_path)
-           values ($1, 'spoof', 'Spoof', 'session', 'Human-Performed', 'x.png')`,
+           values ($1, 'spoof', 'Spoof', 'sfx', 'Human-Performed', 'x.png')`,
           [NIGHTSHIFT],
         ),
       ),
@@ -102,7 +102,7 @@ describe.skipIf(!url)("database schema + RLS", () => {
       as(NIGHTSHIFT, () =>
         db.query(
           `insert into projects (creator_id, slug, title, category, ai_disclosure, cover_image_path)
-           values ($1, 'bad-ai', 'Bad', 'session', 'Mostly Human', $2)`,
+           values ($1, 'bad-ai', 'Bad', 'sfx', 'Mostly Human', $2)`,
           [NIGHTSHIFT, `${NIGHTSHIFT}/x.png`],
         ),
       ),
@@ -115,7 +115,7 @@ describe.skipIf(!url)("database schema + RLS", () => {
         for (let i = 0; i < 11; i++) {
           await db.query(
             `insert into projects (creator_id, slug, title, category, ai_disclosure, cover_image_path)
-             values ($1, $2, 'Burst', 'session', 'Human-Performed', $3)`,
+             values ($1, $2, 'Burst', 'sfx', 'Human-Performed', $3)`,
             [NIGHTSHIFT, `burst-${i}`, `${NIGHTSHIFT}/x.png`],
           );
         }

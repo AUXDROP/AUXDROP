@@ -35,9 +35,9 @@ test.describe("/auth", () => {
     await page.getByTestId("sign-out").click();
     await expect(page).toHaveURL(/\/$/);
 
-    await page.goto("/u/nightshift?category=beat_production");
+    await page.goto("/u/nightshift?category=game_music");
     await page.getByRole("banner").getByRole("link", { name: "Sign In" }).click();
-    await expect(page).toHaveURL(/\/auth\?next=%2Fu%2Fnightshift%3Fcategory%3Dbeat_production$/);
+    await expect(page).toHaveURL(/\/auth\?next=%2Fu%2Fnightshift%3Fcategory%3Dgame_music$/);
 
     await page.getByLabel("Email").fill(u.email);
     await page.getByLabel("Password").fill("wrong-password");
@@ -46,7 +46,7 @@ test.describe("/auth", () => {
 
     await page.getByLabel("Password").fill(u.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/u\/nightshift\?category=beat_production$/);
+    await expect(page).toHaveURL(/\/u\/nightshift\?category=game_music$/);
     await expect(page.getByTestId("nav-publish")).toBeVisible();
   });
 

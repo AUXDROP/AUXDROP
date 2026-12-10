@@ -27,8 +27,8 @@ test.describe("Search (nav → /search)", () => {
     await expect(page).toHaveURL(/\/u\/nightshift$/);
   });
 
-  test("genre search ranks the best match first; no-match shows an empty state", async ({ page }) => {
-    await page.goto("/search?q=drill");
+  test("tag search ranks the best match first; no-match shows an empty state", async ({ page }) => {
+    await page.goto("/search?q=destruction");
     await expect(page.getByTestId("search-projects").getByTestId("project-card").first()).toContainText("Concrete Bloom");
     await expect(page.getByTestId("search-projects")).not.toContainText("Drift");
 

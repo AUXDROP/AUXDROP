@@ -12,17 +12,23 @@ import { localStore } from "../local/store";
 export const CREATOR_SORTS = ["projects", "newest"] as const;
 export type CreatorSort = (typeof CREATOR_SORTS)[number];
 
-/** /creators query params: ?sort=projects|newest&role=<role>&location=<text>. Invalid values fall back safely. */
+/** /creators query params: ?sort=projects|newest&role=<role>&location=<text>&open=1. Invalid values fall back safely. */
 export const creatorParamsSchema = z.object({
   sort: z.enum(CREATOR_SORTS).catch("projects"),
   role: z.enum(CREATOR_ROLES).nullable().catch(null),
+  openToWork: z.boolean().catch(false),
   location: z.string().trim().max(80).catch("").transform((s) => s.replace(/[^\p{L}\p{N}\s,.'-]/gu, " ").trim()),
 });
 export type CreatorParams = z.infer<typeof creatorParamsSchema>;
 
 export function parseCreatorParams(raw: Record<string, string | string[] | undefined>): CreatorParams {
   const pick = (k: string) => (Array.isArray(raw[k]) ? raw[k][0] : raw[k]);
-  return creatorParamsSchema.parse({ sort: pick("sort") ?? "projects", role: pick("role") ?? null, location: pick("location") ?? "" });
+  return creatorParamsSchema.parse({
+    sort: pick("sort") ?? "projects",
+    role: pick("role") ?? null,
+    location: pick("location") ?? "",
+    openToWork: pick("open") === "1",
+  });
 }
 
 const PAGE = 60;
@@ -31,7 +37,12 @@ const PAGE = 60;
 export function filterDirectory(list: CreatorDirectoryEntry[], p: CreatorParams): CreatorDirectoryEntry[] {
   const loc = p.location.toLowerCase();
   return list
-    .filter((c) => (!p.role || c.roles.includes(p.role)) && (!loc || (c.location ?? "").toLowerCase().includes(loc)))
+    .filter(
+      (c) =>
+        (!p.role || c.roles.includes(p.role)) &&
+        (!loc || (c.location ?? "").toLowerCase().includes(loc)) &&
+        (!p.openToWork || c.openToWork),
+    )
     .sort((a, b) =>
       p.sort === "newest"
         ? b.createdAt.localeCompare(a.createdAt) || a.username.localeCompare(b.username)
@@ -60,6 +71,8 @@ export async function listCreators(p: CreatorParams): Promise<CreatorDirectoryEn
     p_limit: PAGE,
     p_offset: 0,
     p_sort: p.sort,
+    // Only sent when set, so the page still works against the pre-Stage-1 function.
+    ...(p.openToWork ? { p_open_to_work: true } : {}),
   });
   if (error || !data) {
     console.error("[creators] creator_directory failed:", error?.message);
@@ -78,6 +91,7 @@ export async function listCreators(p: CreatorParams): Promise<CreatorDirectoryEn
     projectCount: Number(r.project_count),
     createdAt: r.created_at,
     recentCoverUrls: (r.recent_covers ?? []).map((c) => publicStorageUrl("project-artwork", c)),
+    openToWork: r.open_to_work === true,
   }));
 }
 
@@ -93,4 +107,5 @@ interface DirectoryRow {
   project_count: number | string;
   recent_covers: string[] | null;
   created_at: string;
+  open_to_work?: boolean;
 }

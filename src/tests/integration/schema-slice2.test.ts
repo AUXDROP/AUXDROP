@@ -34,7 +34,7 @@ describe.skipIf(!url)("slice 2: auth + publish database rules", () => {
       description: "desc",
       production_notes: "notes",
       daw: "Ableton Live 12",
-      category: "beat_production",
+      category: "game_music",
       genres: ["lo-fi", "boom bap"],
       bpm: 92,
       ai_disclosure: "AI-Assisted",

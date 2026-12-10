@@ -18,9 +18,9 @@ import { StatusPill } from "@/components/challenges/StatusPill";
 import { FreeBadge } from "@/components/challenges/FreeBadge";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Free beat and audio challenges",
+  title: "Free game audio challenges",
   description:
-    "Enter free beatmaking, mixing, and sound design challenges on AUXDROP. No entry fees, and eligible entries can join your permanent portfolio.",
+    "Free game audio briefs on AUXDROP: UI sets, foley passes, loops, and stings that read like real game jobs. No entry fees, and eligible entries can join your portfolio.",
   path: "/challenges",
 });
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
   const [challenges, user, creators] = await Promise.all([
     listChallenges(),
     getCurrentUser(),
-    listCreators({ sort: "projects", role: null, location: "" }),
+    listCreators({ sort: "projects", role: null, location: "", openToWork: false }),
   ]);
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "open";
   const myEntries = tab === "mine" && user ? await getEntriesByCreator(user.id) : [];
@@ -68,7 +68,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: S
       <header>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Challenges</h1>
         <p className="mt-1 max-w-2xl text-sm text-ax-silver sm:text-base">
-          Time-boxed music challenges. Push your craft, earn recognition, and build your catalog. Free to enter.
+          Free game audio briefs that read like real jobs: UI sets, foley passes, loops, and stings. Entries can join your portfolio.
         </p>
       </header>
 

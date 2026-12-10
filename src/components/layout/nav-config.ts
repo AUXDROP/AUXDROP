@@ -6,8 +6,9 @@
 export const NAV_ITEMS = [
   { href: "/", label: "Explore", icon: "explore", enabled: true },
   { href: "/projects", label: "Projects", icon: "projects", enabled: true },
-  { href: "/challenges", label: "Challenges", icon: "challenges", enabled: true },
   { href: "/creators", label: "Creators", icon: "creators", enabled: true },
+  // Free game-audio briefs: kept, but below the core sections (Stage 1 plan).
+  { href: "/challenges", label: "Challenges", icon: "challenges", enabled: true },
 ] as const;
 
 /** Secondary links under the sections (rail on desktop, footer on phones). */

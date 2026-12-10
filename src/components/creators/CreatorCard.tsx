@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CreatorDirectoryEntry } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/types";
+import { OpenToWorkBadge } from "./OpenToWorkBadge";
 import { Avatar } from "@/components/profile/Avatar";
 import { skipOptimizer } from "@/lib/image";
 import { compactNumber, showcaseCreator } from "@/lib/seed/showcase";
@@ -34,6 +35,7 @@ export function CreatorCard({ creator }: { creator: CreatorDirectoryEntry }) {
           <p className="line-clamp-1 text-sm text-ax-silver">
             {creator.roles.length > 0 ? creator.roles.slice(0, 2).map((r) => ROLE_LABELS[r]).join(" • ") : `@${creator.username}`}
           </p>
+          {creator.openToWork && <OpenToWorkBadge className="mt-1 self-start" />}
           {creator.location && (
             <p className="mt-0.5 line-clamp-1 text-sm text-ax-silver" data-testid="creator-location">
               <span aria-hidden>⌖ </span>

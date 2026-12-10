@@ -3,7 +3,7 @@
  * actions. The database repeats the important limits as CHECK constraints.
  */
 import { z } from "zod";
-import { AUDIO_VARIANTS, type AudioVariant } from "../types";
+import { AUDIO_VARIANTS, BIT_DEPTHS, CHANNEL_LAYOUTS, SAMPLE_RATES, type AudioVariant } from "../types";
 import { USERNAME_PATTERN } from "../auth/schemas";
 import { aiDisclosureSchema, categorySchema, httpsUrlSchema } from "./project";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_IMAGE_BYTES } from "./audio";
@@ -32,7 +32,49 @@ const genresSchema = z
   .max(8, "Up to 8 tags")
   .transform((g) => [...new Set(g)]);
 
-export const publishMetadataSchema = z.object({
+/** "" and whitespace become null, so optional text fields stay optional. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .default(null)
+    .transform((v) => (v ? v : null));
+
+/**
+ * Optional game credit + technical specs. All creator-declared; AUXDROP shows
+ * them as facts about the creator's work, never as engine compatibility.
+ */
+export const gameAudioSchema = z.object({
+  gameTitle: optionalText(120),
+  studioName: optionalText(80),
+  gameUrl: z
+    .union([z.literal(""), httpsUrlSchema.pipe(z.string().max(500))])
+    .nullable()
+    .default(null)
+    .transform((v) => (v ? v : null)),
+  toolsUsed: z
+    .array(z.string().trim().min(1).max(40, "Each tool up to 40 characters"))
+    .max(8, "Up to 8 tools")
+    .default([])
+    .transform((t) => [...new Set(t)]),
+  loopable: z.boolean().nullable().default(null),
+  sampleRateHz: z
+    .number()
+    .refine((n) => (SAMPLE_RATES as readonly number[]).includes(n), "Pick a sample rate from the list")
+    .nullable()
+    .default(null),
+  bitDepth: z
+    .number()
+    .refine((n) => (BIT_DEPTHS as readonly number[]).includes(n), "Pick a bit depth from the list")
+    .nullable()
+    .default(null),
+  channelLayout: z.enum(CHANNEL_LAYOUTS).nullable().default(null),
+});
+export type GameAudioInput = z.infer<typeof gameAudioSchema>;
+
+export const publishMetadataSchema = gameAudioSchema.extend({
   title: z.string().trim().min(1, "Add a title").max(120),
   description: z.string().trim().max(2000).default(""),
   productionNotes: z.string().trim().max(4000).default(""),

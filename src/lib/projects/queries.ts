@@ -6,9 +6,10 @@ import type {
   CreatorRole,
   ExploreProject,
   ExternalLink,
-  ProjectCategory,
   ProjectDetail,
 } from "../types";
+import { CHANNEL_LAYOUTS, type ChannelLayout } from "../types";
+import { normalizeCategory } from "./categories";
 import type { ExploreParams } from "../validation/project";
 import { createSupabasePublicClient } from "../supabase/server";
 import { getBackendMode } from "../backend";
@@ -25,8 +26,9 @@ function localSource(): { projects: ProjectDetail[]; source: ProjectSource } {
   return { projects: getLocalProjectDetails(mode === "local"), source: mode === "local" ? "local" : "seed" };
 }
 
-const PROJECT_COLUMNS = `id, slug, title, description, production_notes, daw, external_links, category, genres, bpm,
-  ai_disclosure, cover_image_path, created_at, plays_count,
+// `*` (not a column list) so pages keep working if the code ships before the
+// latest migration is applied; newer columns are read as optional.
+const PROJECT_COLUMNS = `*,
   creator:profiles!projects_creator_id_fkey ( id, username, display_name, roles ),
   audio:audio_media ( id, variant, label, storage_path, bucket, mime_type, duration_seconds ),
   credits:project_credits ( credited_name, role_label, sort_order, profile:profiles ( username ) )`;
@@ -105,7 +107,7 @@ export async function getCreatorPortfolio(
 
   const { data: p, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, bio, location, avatar_url, banner_url, roles, external_links")
+    .select("*")
     .eq("username", handle)
     .maybeSingle();
   if (error) {
@@ -125,6 +127,7 @@ export async function getCreatorPortfolio(
     bannerUrl: profileImageUrl(p.banner_url),
     roles: p.roles as CreatorRole[],
     externalLinks: (p.external_links ?? []) as ExternalLink[],
+    openToWork: p.open_to_work === true,
   };
   const { data: rows } = await supabase
     .from("projects")
@@ -179,13 +182,21 @@ interface ProjectRow {
   production_notes: string;
   daw: string | null;
   external_links: ExternalLink[] | null;
-  category: ProjectCategory;
+  category: string;
   genres: string[];
   bpm: number | null;
   ai_disclosure: AiDisclosure;
   cover_image_path: string;
   created_at: string;
   plays_count: number;
+  game_title?: string | null;
+  studio_name?: string | null;
+  game_url?: string | null;
+  tools_used?: string[] | null;
+  loopable?: boolean | null;
+  sample_rate_hz?: number | null;
+  bit_depth?: number | null;
+  channel_layout?: string | null;
   creator: { id: string; username: string; display_name: string; roles: CreatorRole[] };
   audio: { id: string; variant: AudioVariant; label: string; storage_path: string; bucket?: string | null; mime_type: string; duration_seconds: number }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
@@ -197,7 +208,7 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
     slug: r.slug,
     title: r.title,
     description: r.description,
-    category: r.category,
+    category: normalizeCategory(r.category),
     genres: r.genres,
     bpm: r.bpm,
     aiDisclosure: r.ai_disclosure,
@@ -219,6 +230,16 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
     productionNotes: r.production_notes ?? "",
     daw: r.daw,
     externalLinks: r.external_links ?? [],
+    gameAudio: {
+      gameTitle: r.game_title ?? null,
+      studioName: r.studio_name ?? null,
+      gameUrl: r.game_url ?? null,
+      toolsUsed: r.tools_used ?? [],
+      loopable: r.loopable ?? null,
+      sampleRateHz: r.sample_rate_hz ?? null,
+      bitDepth: r.bit_depth ?? null,
+      channelLayout: (CHANNEL_LAYOUTS as readonly string[]).includes(r.channel_layout ?? "") ? (r.channel_layout as ChannelLayout) : null,
+    },
   };
 }
 

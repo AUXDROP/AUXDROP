@@ -11,7 +11,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { authUrl } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = {
-  ...pageMetadata({ title: "Explore music portfolios", description: SITE_DESCRIPTION, path: "/" }),
+  ...pageMetadata({ title: "Explore game audio portfolios", description: SITE_DESCRIPTION, path: "/" }),
   title: { absolute: SITE_TITLE },
 };
 
@@ -43,9 +43,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
             <h1 id="explore-title" className="font-display text-3xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
               A home for{" "}
               <br />
-              music <span className="text-ax-signal">creators.</span>
+              game <span className="text-ax-signal">audio.</span>
             </h1>
-            <p className="mt-3 text-sm text-ax-white/85 sm:text-lg">Showcase complete projects and get discovered.</p>
+            <p className="mt-3 text-sm text-ax-white/85 sm:text-lg">Show your sound design and game music. Get found by indie studios.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link href="/projects" className="rounded-full bg-ax-signal px-5 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">

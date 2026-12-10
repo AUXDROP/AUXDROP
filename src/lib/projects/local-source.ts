@@ -2,7 +2,7 @@
  * Read model for the no-Supabase backends: built-in seed projects plus
  * (in "local" mode) projects published to the in-memory store.
  */
-import type { CreatorProfile, ExploreProject, ProjectDetail } from "../types";
+import { EMPTY_GAME_AUDIO, type CreatorProfile, type ExploreProject, type ProjectDetail } from "../types";
 import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
 import { getSeedExploreProjects } from "../seed/to-explore";
 import { isLocallyHidden, localStore, type LocalProject } from "../local/store";
@@ -19,6 +19,7 @@ export function seedCreatorProfiles(): CreatorProfile[] {
     bannerUrl: null,
     roles: c.roles,
     externalLinks: [],
+    openToWork: c.openToWork,
   }));
 }
 
@@ -33,6 +34,7 @@ function localProfiles(): CreatorProfile[] {
     bannerUrl: p.bannerPath ? publicStorageUrl("project-artwork", p.bannerPath) : null,
     roles: p.roles,
     externalLinks: p.externalLinks,
+    openToWork: p.openToWork,
   }));
 }
 
@@ -64,17 +66,19 @@ function localProjectToDetail(p: LocalProject, creators: Map<string, CreatorProf
     productionNotes: p.productionNotes,
     daw: p.daw,
     externalLinks: p.externalLinks,
+    gameAudio: p.gameAudio,
   };
 }
 
 /** All projects visible without Supabase. `includeLocal` is false in "none" mode. */
 export function getLocalProjectDetails(includeLocal: boolean): ProjectDetail[] {
-  const seedNotes = new Map(SEED_PROJECTS.map((p) => [p.id, p.productionNotes]));
+  const seedById = new Map(SEED_PROJECTS.map((p) => [p.id, p]));
   const seed: ProjectDetail[] = getSeedExploreProjects().map((p) => ({
     ...p,
-    productionNotes: seedNotes.get(p.id) ?? "",
+    productionNotes: seedById.get(p.id)?.productionNotes ?? "",
     daw: null,
     externalLinks: [],
+    gameAudio: { ...EMPTY_GAME_AUDIO, ...seedById.get(p.id)?.gameAudio },
   }));
   const visible = (p: ProjectDetail) => !isLocallyHidden("project", p.id, p.creator.id);
   if (!includeLocal) return seed.filter(visible);

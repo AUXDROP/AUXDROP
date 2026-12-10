@@ -22,6 +22,7 @@ import {
   type PublishBackend,
   type Result,
   type UploadTarget,
+  gameAudioColumns,
 } from "../publish/service";
 
 export const CHALLENGE_AUDIO_BUCKET = "challenge-audio";
@@ -188,6 +189,7 @@ export async function promoteEntry(backend: PublishBackend, raw: unknown): Promi
     bpm: m.bpm,
     cover_image_path: artworkPath,
     external_links: m.externalLinks,
+    ...gameAudioColumns(m),
     credits: m.credits.map((c) => ({
       credited_name: c.creditedName,
       role_label: c.roleLabel,

@@ -102,7 +102,7 @@ describe("structured data", () => {
 
   it("describes a challenge as a free online Event", () => {
     const c: Challenge = {
-      id: "x", slug: "flip", title: "Flip", prompt: "Flip it.", rules: "", category: "beat_production", coverImageUrl: null,
+      id: "x", slug: "flip", title: "Flip", prompt: "Flip it.", rules: "", category: "game_music", coverImageUrl: null,
       startsAt: "2026-12-01T00:00:00Z", endsAt: "2026-12-20T00:00:00Z", allowPortfolioPromotion: true, entryCount: 3,
     };
     expect(challengeJsonLd(c)).toMatchObject({

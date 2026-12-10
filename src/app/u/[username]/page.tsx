@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { getCreatorPortfolio } from "@/lib/projects/queries";
 import { getCurrentUser } from "@/lib/auth/session";
 import { CATEGORY_LABELS, PROJECT_CATEGORIES, ROLE_LABELS, type ProjectCategory } from "@/lib/types";
+import { OpenToWorkBadge } from "@/components/creators/OpenToWorkBadge";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { CopyLinkButton } from "@/components/profile/CopyLinkButton";
 import { Avatar } from "@/components/profile/Avatar";
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!data) return { title: "Creator not found", robots: { index: false } };
   const { profile, projects } = data;
   const roles = profile.roles.map((r) => ROLE_LABELS[r]);
-  const who = roles.length ? roles.join(", ").toLowerCase() : "music creator";
+  const who = roles.length ? roles.join(", ").toLowerCase() : "game audio creator";
   const fallback = `${profile.displayName} (@${profile.username}) is a ${who}${profile.location ? ` based in ${profile.location}` : ""} on AUXDROP. Listen to ${projects.length} ${projects.length === 1 ? "project" : "projects"} in their portfolio.`;
   return pageMetadata({
     title: `${profile.displayName} (@${profile.username})${roles[0] ? ` · ${roles[0]}` : ""}`,
@@ -134,6 +135,8 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
               ))}
             </ul>
           )}
+
+          {profile.openToWork && <OpenToWorkBadge className="self-start" />}
 
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-ax-silver">
             {profile.location && <span data-testid="profile-location">⌖ {profile.location}</span>}

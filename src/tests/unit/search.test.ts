@@ -3,7 +3,7 @@ import { normalizeQuery, scoreFields, trigrams, wordSimilarity } from "@/lib/sea
 import { searchLocal } from "@/lib/search/queries";
 import { getLocalCreatorProfiles, getLocalProjectDetails, toExploreProject } from "@/lib/projects/local-source";
 
-const projects = getLocalProjectDetails(false).map(toExploreProject);
+const projects = getLocalProjectDetails(false).map((d) => ({ ...toExploreProject(d), gameAudio: d.gameAudio }));
 const creators = getLocalCreatorProfiles(false);
 const run = (q: string) => searchLocal(q, projects, creators);
 
@@ -33,13 +33,20 @@ describe("search across projects and creators", () => {
   });
 
   it("matches genres and titles, best match first", () => {
-    const r = run("drill");
+    const r = run("destruction");
     expect(r.projects[0]!.item.slug).toBe("concrete-bloom");
     expect(r.projects.map((p) => p.item.slug)).not.toContain("drift-ambience-study");
   });
 
+  it("matches game credits and tools used", () => {
+    expect(run("midnight cafe").projects[0]!.item.slug).toBe("after-hours-tape");
+    expect(run("Little Lantern").projects.map((p) => p.item.slug)).toEqual(["after-hours-tape"]);
+    expect(run("fmod").projects.map((p) => p.item.slug)).toContain("glass-district-before-after");
+  });
+
   it("matches creators by role and location", () => {
-    expect(run("composer").creators.map((c) => c.item.username)).toEqual(expect.arrayContaining(["arcscore", "foleyform"]));
+    expect(run("composer").creators.map((c) => c.item.username)).toEqual(expect.arrayContaining(["arcscore", "nightshift"]));
+    expect(run("implementer").creators.map((c) => c.item.username)).toEqual(["lena.mixes"]);
     expect(run("austin").creators.map((c) => c.item.username)).toEqual(["lena.mixes"]);
   });
 

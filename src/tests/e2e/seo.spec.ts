@@ -46,10 +46,10 @@ test.describe("SEO", () => {
     expect((await jsonLd(page)).some((d) => d["@type"] === "ProfilePage")).toBe(true);
     expect((await request.get("/u/nightshift/opengraph-image")).status()).toBe(200);
 
-    await page.goto("/challenges/flip-the-rhodes");
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/challenges\/flip-the-rhodes$/);
+    await page.goto("/challenges/cozy-farm-ui-set");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/challenges\/cozy-farm-ui-set$/);
     expect((await jsonLd(page)).some((d) => d["@type"] === "Event" && d.isAccessibleForFree === true)).toBe(true);
-    expect((await request.get("/challenges/flip-the-rhodes/opengraph-image")).status()).toBe(200);
+    expect((await request.get("/challenges/cozy-farm-ui-set/opengraph-image")).status()).toBe(200);
   });
 
   test("private pages are noindex", async ({ page }) => {
@@ -68,7 +68,7 @@ test.describe("SEO", () => {
     const res = await request.get("/sitemap.xml");
     expect(res.status()).toBe(200);
     const xml = await res.text();
-    for (const loc of ["/projects/after-hours-tape</loc>", "/u/nightshift</loc>", "/challenges/flip-the-rhodes</loc>", "/about</loc>"]) {
+    for (const loc of ["/projects/after-hours-tape</loc>", "/u/nightshift</loc>", "/challenges/cozy-farm-ui-set</loc>", "/about</loc>"]) {
       expect(xml).toContain(loc);
     }
     expect(xml).not.toMatch(/\/admin|\/account|\/auth/);

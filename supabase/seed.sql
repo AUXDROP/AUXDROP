@@ -8,201 +8,244 @@ begin;
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000001', 'authenticated', 'authenticated', 'nightshift@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"nightshift","display_name":"Nightshift"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000001', 'nightshift', 'Nightshift', 'Late-night boom bap and dusty chops.', 'Detroit, MI', array['producer']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000001', 'nightshift', 'Nightshift', 'Lo-fi loops and cozy themes for indie games.', 'Detroit, MI', array['composer']::text[], true)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000002', 'authenticated', 'authenticated', 'lena-mixes@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"lena.mixes","display_name":"Lena Ortiz"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000002', 'lena.mixes', 'Lena Ortiz', 'Mix and master engineer. Analog bus, digital precision.', 'Austin, TX', array['mixing_engineer', 'producer']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000002', 'lena.mixes', 'Lena Ortiz', 'Audio implementer. FMOD and Wwise integration, in-game mixing.', 'Austin, TX', array['audio_implementer', 'sound_designer']::text[], true)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000003', 'authenticated', 'authenticated', 'foleyform@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"foleyform","display_name":"Foleyform"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000003', 'foleyform', 'Foleyform', 'Sound design for games, trailers, and UI.', 'Montreal, QC', array['sound_designer', 'composer']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000003', 'foleyform', 'Foleyform', 'Sound design for games, trailers, and UI.', 'Montreal, QC', array['sound_designer', 'foley_artist']::text[], false)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000004', 'authenticated', 'authenticated', 'arcscore@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"arcscore","display_name":"Arc Score"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000004', 'arcscore', 'Arc Score', 'Orchestral hybrid scoring for film and games.', 'London, UK', array['composer']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000004', 'arcscore', 'Arc Score', 'Orchestral hybrid scoring for games and trailers.', 'London, UK', array['composer']::text[], false)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000005', 'authenticated', 'authenticated', 'mira-vox@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"mira.vox","display_name":"Mira Vale"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000005', 'mira.vox', 'Mira Vale', 'Topline writer and session vocalist.', 'Atlanta, GA', array['vocalist', 'songwriter']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000005', 'mira.vox', 'Mira Vale', 'Dialogue editor and creature voice designer.', 'Atlanta, GA', array['dialogue_editor', 'sound_designer']::text[], true)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000006', 'authenticated', 'authenticated', 'keysforhire@seed.auxdrop.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{"username":"keysforhire","display_name":"Theo Banks"}', now(), now())
 on conflict (id) do nothing;
-insert into public.profiles (id, username, display_name, bio, location, roles)
-values ('00000000-0000-4000-a000-000000000006', 'keysforhire', 'Theo Banks', 'Session keys and bass. Remote sessions welcome.', 'Nashville, TN', array['session_musician']::text[])
-on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles;
+insert into public.profiles (id, username, display_name, bio, location, roles, open_to_work)
+values ('00000000-0000-4000-a000-000000000006', 'keysforhire', 'Theo Banks', 'Foley artist. Footsteps, cloth, and props recorded on a home foley pit.', 'Nashville, TN', array['foley_artist']::text[], true)
+on conflict (id) do update set username = excluded.username, display_name = excluded.display_name, bio = excluded.bio, location = excluded.location, roles = excluded.roles, open_to_work = excluded.open_to_work;
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'after-hours-tape', 'After Hours Tape', 'Boom bap loop built from a single chopped Rhodes phrase.', 'MPC-style swing at 58%, SP-1200 emulation on drums, tape saturation on the bus.', 'beat_production', array['boom bap', 'lo-fi']::text[], 88, 'Human-Performed', '/seed/art/after-hours-tape.jpg', 412, '2026-11-28T18:00:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'after-hours-tape', 'After Hours Tape', 'Seamless lo-fi loop for the night shift in a cozy café sim.', 'Rhodes phrase with tape wobble; the tail is printed back onto the head so the loop never clicks.', 'game_music', array['lo-fi', 'cozy']::text[], 88, 'Human-Performed', '/seed/art/after-hours-tape.jpg', 412, '2026-11-28T18:00:00Z',
+  'Midnight Café', 'Little Lantern Games', null, array['Ableton Live']::text[], true, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000001';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000001';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000001', 'primary', 'Main Mix', '/seed/audio/after-hours-tape-primary.mp3', 'audio/mpeg', 0, 11)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000001', 'primary', 'Loop', '/seed/audio/after-hours-tape-primary.mp3', 'audio/mpeg', 0, 11);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'Nightshift', 'Producer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000001' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'Nightshift', 'Composer', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'glass-district-before-after', 'Glass District (Before / After)', 'Mix revision showing rough balance versus the final master.', 'Parallel drum bus, mid/side EQ on the master, -9 LUFS integrated.', 'mixing_mastering', array['electronic', 'pop']::text[], 122, 'Human-Performed', '/seed/art/glass-district-before-after.jpg', 655, '2026-12-04T15:30:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'glass-district-before-after', 'Glass District (Dry / In-Game)', 'The same city ambience as a raw source and as mixed in-engine with occlusion and distance.', 'FMOD event with distance attenuation and a low-pass snapshot for interiors; mixed at -23 LUFS for background beds.', 'implementation', array['city', 'occlusion']::text[], null, 'Human-Performed', '/seed/art/glass-district-before-after.jpg', 655, '2026-12-04T15:30:00Z',
+  'Glass District', 'Northwall Interactive', null, array['FMOD Studio', 'Unity']::text[], true, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000002';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000002';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000002', 'comparison_a', 'Rough Mix', '/seed/audio/glass-district-before-after-comparison_a.mp3', 'audio/mpeg', 0, 8)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000002', 'comparison_a', 'Dry Source', '/seed/audio/glass-district-before-after-comparison_a.mp3', 'audio/mpeg', 0, 8);
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000002', 'comparison_b', 'Final Master', '/seed/audio/glass-district-before-after-comparison_b.mp3', 'audio/mpeg', 0, 8)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000002', 'comparison_b', 'In-Game Mix', '/seed/audio/glass-district-before-after-comparison_b.mp3', 'audio/mpeg', 0, 8);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Mixing & Mastering', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000002' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Audio Implementation', 0);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000006', 'Keys session by Theo Banks', 'Keys', 1
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000002' and sort_order = 1);
+values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000006', 'Theo Banks', 'Foley', 1);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'reactor-ui-pack', 'Reactor UI Pack', 'Interface blips, confirms, and alarms for a sci-fi HUD.', 'FM layers resampled through granular delay; every sound under 400 ms.', 'sound_design', array['sci-fi', 'ui']::text[], 140, 'Human-Performed', '/seed/art/reactor-ui-pack.jpg', 298, '2026-12-02T09:15:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'reactor-ui-pack', 'Reactor UI Pack', 'Interface blips, confirms, and alarms for a sci-fi HUD.', 'FM layers resampled through granular delay; every sound under 400 ms.', 'ui_audio', array['sci-fi', 'hud']::text[], null, 'Human-Performed', '/seed/art/reactor-ui-pack.jpg', 298, '2026-12-02T09:15:00Z',
+  null, null, null, array['Reaper']::text[], false, 48000, 24, 'mono')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000003';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000003';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000003', 'primary', 'Showcase Reel', '/seed/audio/reactor-ui-pack-primary.mp3', 'audio/mpeg', 0, 7)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000003', 'primary', 'Showcase Reel', '/seed/audio/reactor-ui-pack-primary.mp3', 'audio/mpeg', 0, 7);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'Foleyform', 'Sound Designer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000003' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'Foleyform', 'Sound Designer', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'northern-gate-cue', 'Northern Gate (Cue 3M2)', 'Hybrid orchestral cue for a fantasy game trailer.', 'Low brass stacked with synth sub, room mics blended at 30%.', 'film_game_audio', array['orchestral', 'hybrid']::text[], 96, 'AI-Assisted', '/seed/art/northern-gate-cue.jpg', 731, '2026-11-30T21:45:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'northern-gate-cue', 'Northern Gate (Cue 3M2)', 'Hybrid orchestral cue for a fantasy game trailer.', 'Low brass stacked with synth sub, room mics blended at 30%.', 'game_music', array['orchestral', 'hybrid']::text[], 96, 'AI-Assisted', '/seed/art/northern-gate-cue.jpg', 731, '2026-11-30T21:45:00Z',
+  'Northern Gate', 'Ember & Oak', null, array['Cubase']::text[], false, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000004';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000004';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000004', 'primary', 'Main Mix', '/seed/audio/northern-gate-cue-primary.mp3', 'audio/mpeg', 0, 10)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000004', 'primary', 'Main Mix', '/seed/audio/northern-gate-cue-primary.mp3', 'audio/mpeg', 0, 10);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'Arc Score', 'Composer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000004' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'Arc Score', 'Composer', 0);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Mix Engineer', 1
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000004' and sort_order = 1);
+values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Mix Engineer', 1);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', 'slow-burn-topline', 'Slow Burn (Topline Demo)', 'R&B topline over a sparse keys bed.', 'Single take lead, comped harmonies, light tape delay throws.', 'vocals', array['r&b', 'soul']::text[], 74, 'Human-Performed', '/seed/art/slow-burn-topline.svg', 389, '2026-12-05T12:00:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', 'hollow-creature-vocals', 'Hollow Creature Vocals', 'Growls, chitters, and death rattles for a cave creature, cut as one-shots.', 'Performed vocals pitched and layered with processed animal recordings; each variation trimmed to the transient.', 'sfx', array['creature', 'horror']::text[], null, 'Human-Performed', '/seed/art/hollow-creature-vocals.svg', 389, '2026-12-05T12:00:00Z',
+  null, null, null, array['iZotope RX', 'Reaper']::text[], false, 96000, 24, 'mono')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000005';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000005';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000005', 'primary', 'Demo', '/seed/audio/slow-burn-topline-primary.mp3', 'audio/mpeg', 0, 12)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000005', 'primary', 'Showcase Reel', '/seed/audio/hollow-creature-vocals-primary.mp3', 'audio/mpeg', 0, 12);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', 'Mira Vale', 'Vocals & Topline', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000005' and sort_order = 0);
-insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000006', 'Theo Banks', 'Keys', 1
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000005' and sort_order = 1);
+values ('00000000-0000-4000-b000-000000000005', '00000000-0000-4000-a000-000000000005', 'Mira Vale', 'Voice & Sound Design', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'pocket-bass-session', 'Pocket Bass Session', 'Remote session bass, two takes for the client to compare.', 'P-bass DI into a 1176 clone; flatwound strings.', 'session', array['funk', 'neo-soul']::text[], 102, 'Human-Performed', '/seed/art/pocket-bass-session.jpg', 207, '2026-12-01T17:20:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'gravel-footsteps-foley', 'Gravel Footsteps (Two Mics)', 'Walk and run cycles on gravel, recorded on a close and a room mic to compare.', 'Shotgun at 30 cm against a small-diaphragm room pair; 24 variations per surface.', 'foley', array['footsteps', 'gravel']::text[], null, 'Human-Performed', '/seed/art/gravel-footsteps-foley.svg', 207, '2026-12-01T17:20:00Z',
+  null, null, null, array['Pro Tools']::text[], false, 96000, 24, 'mono')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000006';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000006';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000006', 'comparison_a', 'Take 1', '/seed/audio/pocket-bass-session-comparison_a.mp3', 'audio/mpeg', 0, 8)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000006', 'comparison_a', 'Close Mic', '/seed/audio/gravel-footsteps-foley-comparison_a.mp3', 'audio/mpeg', 0, 8);
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000006', 'comparison_b', 'Take 2', '/seed/audio/pocket-bass-session-comparison_b.mp3', 'audio/mpeg', 0, 8)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000006', 'comparison_b', 'Room Mic', '/seed/audio/gravel-footsteps-foley-comparison_b.mp3', 'audio/mpeg', 0, 8);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'Theo Banks', 'Bass', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000006' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000006', '00000000-0000-4000-a000-000000000006', 'Theo Banks', 'Foley Artist', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner', 'Synthwave beat with gated drums and arpeggiated bass.', 'Juno-style pads, gated reverb snare, sidechained to the kick.', 'beat_production', array['synthwave', 'electronic']::text[], 118, 'AI-Assisted', '/seed/art/neon-runner.jpg', 164, '2026-12-06T08:10:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'neon-runner', 'Neon Runner (Chase Theme)', 'Synthwave chase music built in layers that come in as the pursuit heats up.', 'Three intensity layers on the same grid; the game raises an intensity parameter to bring in drums and lead.', 'adaptive_music', array['synthwave', 'chase']::text[], 118, 'AI-Assisted', '/seed/art/neon-runner.jpg', 164, '2026-12-06T08:10:00Z',
+  null, null, null, array['Ableton Live', 'Wwise']::text[], true, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000007';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000007';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000007', 'primary', 'Main Mix', '/seed/audio/neon-runner-primary.mp3', 'audio/mpeg', 0, 9)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000007', 'primary', 'Full Intensity', '/seed/audio/neon-runner-primary.mp3', 'audio/mpeg', 0, 9);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'Nightshift', 'Producer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000007' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000007', '00000000-0000-4000-a000-000000000001', 'Nightshift', 'Composer', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000003', 'drift-ambience-study', 'Drift (Ambience Study)', 'Evolving texture generated from processed field recordings.', 'Generated base layer, hand-edited and re-processed through convolution.', 'sound_design', array['ambient']::text[], 60, 'AI-Generated', '/seed/art/drift-ambience-study.svg', 120, '2026-11-25T14:05:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000003', 'drift-ambience-study', 'Drift (Ambience Study)', 'Evolving background bed made from processed field recordings.', 'Generated base layer, hand-edited and re-processed through convolution.', 'ambience', array['ambient', 'space']::text[], null, 'AI-Generated', '/seed/art/drift-ambience-study.svg', 120, '2026-11-25T14:05:00Z',
+  null, null, null, array[]::text[], true, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000008';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000008';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000008', 'primary', 'Main Mix', '/seed/audio/drift-ambience-study-primary.mp3', 'audio/mpeg', 0, 12)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000008', 'primary', 'Main Mix', '/seed/audio/drift-ambience-study-primary.mp3', 'audio/mpeg', 0, 12);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000003', 'Foleyform', 'Sound Designer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000008' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000008', '00000000-0000-4000-a000-000000000003', 'Foleyform', 'Sound Designer', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000002', 'concrete-bloom', 'Concrete Bloom', 'Drill beat produced and mixed in one session.', '808 glides tuned to key, hats humanized by hand, clipper on the master.', 'beat_production', array['drill', 'trap']::text[], 142, 'Human-Performed', '/seed/art/concrete-bloom.svg', 512, '2026-12-03T19:40:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000002', 'concrete-bloom', 'Concrete Bloom (Destruction SFX)', 'Concrete cracks, debris falls, and rebar groans for a destructible level.', 'Recorded breaking cinder blocks, layered with sub hits; split into start, sustain, and debris tails.', 'sfx', array['destruction', 'impacts']::text[], null, 'Human-Performed', '/seed/art/concrete-bloom.svg', 512, '2026-12-03T19:40:00Z',
+  null, null, null, array['Reaper', 'Unreal Engine']::text[], false, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000009';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000009';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000009', 'primary', 'Main Mix', '/seed/audio/concrete-bloom-primary.mp3', 'audio/mpeg', 0, 7)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000009', 'primary', 'Showcase Reel', '/seed/audio/concrete-bloom-primary.mp3', 'audio/mpeg', 0, 7);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Producer & Mix', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000009' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000009', '00000000-0000-4000-a000-000000000002', 'Lena Ortiz', 'Sound Design', 0);
 
-insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at)
-values ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'harbor-lights-theme', 'Harbor Lights (Main Theme)', 'Piano-led theme for an indie narrative game.', 'Felt piano, string quartet samples, minimal processing.', 'film_game_audio', array['cinematic', 'piano']::text[], 80, 'Human-Performed', '/seed/art/harbor-lights-theme.jpg', 344, '2026-11-27T10:30:00Z')
-on conflict (id) do nothing;
+insert into public.projects (id, creator_id, slug, title, description, production_notes, category, genres, bpm, ai_disclosure, cover_image_path, plays_count, created_at,
+  game_title, studio_name, game_url, tools_used, loopable, sample_rate_hz, bit_depth, channel_layout)
+values ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'harbor-lights-theme', 'Harbor Lights (Main Theme)', 'Piano-led theme for an indie narrative game.', 'Felt piano, string quartet samples, minimal processing.', 'game_music', array['cinematic', 'piano']::text[], 80, 'Human-Performed', '/seed/art/harbor-lights-theme.jpg', 344, '2026-11-27T10:30:00Z',
+  'Harbor Lights', 'Tidewater Studio', null, array['Logic Pro']::text[], false, 48000, 24, 'stereo')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, production_notes = excluded.production_notes,
+  category = excluded.category, genres = excluded.genres, bpm = excluded.bpm, ai_disclosure = excluded.ai_disclosure, cover_image_path = excluded.cover_image_path,
+  game_title = excluded.game_title, studio_name = excluded.studio_name, game_url = excluded.game_url, tools_used = excluded.tools_used, loopable = excluded.loopable,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, channel_layout = excluded.channel_layout;
+delete from public.audio_media where project_id = '00000000-0000-4000-b000-000000000010';
+delete from public.project_credits where project_id = '00000000-0000-4000-b000-000000000010';
 insert into public.audio_media (project_id, variant, label, storage_path, mime_type, file_size_bytes, duration_seconds)
-values ('00000000-0000-4000-b000-000000000010', 'primary', 'Main Mix', '/seed/audio/harbor-lights-theme-primary.mp3', 'audio/mpeg', 0, 12)
-on conflict (project_id, variant) do nothing;
+values ('00000000-0000-4000-b000-000000000010', 'primary', 'Main Mix', '/seed/audio/harbor-lights-theme-primary.mp3', 'audio/mpeg', 0, 12);
 insert into public.project_credits (project_id, credited_profile_id, credited_name, role_label, sort_order)
-select '00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'Arc Score', 'Composer', 0
-where not exists (select 1 from public.project_credits where project_id = '00000000-0000-4000-b000-000000000010' and sort_order = 0);
+values ('00000000-0000-4000-b000-000000000010', '00000000-0000-4000-a000-000000000004', 'Arc Score', 'Composer', 0);
 
--- Challenges (edit or add rows here or in the SQL Editor; there is no admin UI yet).
+-- Sample challenges (game-audio briefs). Real ones are managed at /admin/challenges.
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000001', 'flip-the-rhodes', 'Flip the Rhodes', 'Build a beat around a single Rhodes chord progression. Chop it, pitch it, resample it: the keys should still be recognisable.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'beat_production', '/seed/art/challenge-flip-the-rhodes.jpg', true, now() + interval '-3 days', now() + interval '11 days')
-on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+values ('00000000-0000-4000-8000-000000000001', 'cozy-farm-ui-set', 'Cozy Farm UI Set', 'Design a set of UI sounds for a cozy farming game: menu open and close, confirm, cancel, harvest, and a coin pickup. Keep them soft, short, and consistent as a family.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'ui_audio', '/seed/art/challenge-cozy-farm-ui-set.svg', true, now() + interval '-3 days', now() + interval '11 days')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000002', 'one-minute-foley', 'One-Minute Foley', 'Design a 60-second soundscape using only sounds you recorded around your home.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'sound_design', '/seed/art/challenge-one-minute-foley.jpg', true, now() + interval '-1 days', now() + interval '4 days')
-on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+values ('00000000-0000-4000-8000-000000000002', 'one-minute-foley', 'One-Minute Foley', 'Record and cut a 60-second foley pass for a character crossing a kitchen: footsteps, cloth, and props, using only sounds you recorded at home.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'foley', '/seed/art/challenge-one-minute-foley.jpg', true, now() + interval '-1 days', now() + interval '4 days')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000003', 'cinematic-sting', 'Cinematic Sting', 'Score a 15-second logo sting for a fictional film studio.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'film_game_audio', '/seed/art/challenge-cinematic-sting.svg', true, now() + interval '5 days', now() + interval '19 days')
-on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+values ('00000000-0000-4000-8000-000000000003', 'cinematic-sting', 'Studio Logo Sting', 'Score a 5-second logo sting for a fictional indie game studio. It should work over a black screen and end cleanly.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'game_music', '/seed/art/challenge-cinematic-sting.svg', true, now() + interval '5 days', now() + interval '19 days')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 insert into public.challenges (id, slug, title, prompt, rules, category, cover_image_path, allow_portfolio_promotion, starts_at, ends_at)
-values ('00000000-0000-4000-8000-000000000004', 'night-drive-mixdown', 'Night Drive Mixdown', 'Mix the same synthwave session your way and show your bus processing in the notes.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'mixing_mastering', '/seed/art/challenge-night-drive-mixdown.jpg', true, now() + interval '-24 days', now() + interval '-10 days')
-on conflict (slug) do update set title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
+values ('00000000-0000-4000-8000-000000000004', 'night-drive-mixdown', 'Night Drive Chase Loop', 'Write a seamless 30-second chase loop for a night-time driving level, and explain in the notes how it would loop in-game.', 'Free entry. One entry per creator. MP3, WAV, or FLAC up to 25 MB and 10 minutes. Disclose any AI use. Only submit audio you made or have the rights to share.', 'adaptive_music', '/seed/art/challenge-night-drive-mixdown.jpg', true, now() + interval '-24 days', now() + interval '-10 days')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, prompt = excluded.prompt, rules = excluded.rules, category = excluded.category,
   cover_image_path = excluded.cover_image_path, allow_portfolio_promotion = excluded.allow_portfolio_promotion, starts_at = excluded.starts_at, ends_at = excluded.ends_at;
 
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
-select '00000000-0000-4000-9000-000000000001', c.id, '00000000-0000-4000-a000-000000000001', 'Rhodes in the Rain', 'Pitched the chords down a fourth and chopped on the off-beat.', 'Human-Performed', '/seed/challenge/entry-0001.mp3', 'audio/mpeg', 0, 9, now() + interval '-3 days' + interval '5 hours'
-from public.challenges c where c.slug = 'flip-the-rhodes'
-on conflict (challenge_id, creator_id) do nothing;
+select '00000000-0000-4000-9000-000000000001', c.id, '00000000-0000-4000-a000-000000000001', 'Harvest Menu Clicks', 'Kalimba plucks for confirms, a muted wood knock for cancel.', 'Human-Performed', '/seed/challenge/entry-0001.mp3', 'audio/mpeg', 0, 9, now() + interval '-3 days' + interval '5 hours'
+from public.challenges c where c.slug = 'cozy-farm-ui-set'
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
-select '00000000-0000-4000-9000-000000000002', c.id, '00000000-0000-4000-a000-000000000002', 'Electric Piano Drill', 'Rhodes through a guitar amp sim, 808 glides underneath.', 'Human-Performed', '/seed/challenge/entry-0002.mp3', 'audio/mpeg', 0, 8, now() + interval '-3 days' + interval '20 hours'
-from public.challenges c where c.slug = 'flip-the-rhodes'
-on conflict (challenge_id, creator_id) do nothing;
+select '00000000-0000-4000-9000-000000000002', c.id, '00000000-0000-4000-a000-000000000002', 'Seed Pouch Confirms', 'Cloth rustles layered with a soft bell, all under 300 ms.', 'Human-Performed', '/seed/challenge/entry-0002.mp3', 'audio/mpeg', 0, 8, now() + interval '-3 days' + interval '20 hours'
+from public.challenges c where c.slug = 'cozy-farm-ui-set'
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
-select '00000000-0000-4000-9000-000000000003', c.id, '00000000-0000-4000-a000-000000000006', 'Keys Only', 'Played the progression live, then resampled the room mic.', 'AI-Assisted', '/seed/challenge/entry-0003.mp3', 'audio/mpeg', 0, 10, now() + interval '-3 days' + interval '44 hours'
-from public.challenges c where c.slug = 'flip-the-rhodes'
-on conflict (challenge_id, creator_id) do nothing;
+select '00000000-0000-4000-9000-000000000003', c.id, '00000000-0000-4000-a000-000000000006', 'Barnyard Notifications', 'Recorded wooden toys and a tin cup, pitched into a set.', 'AI-Assisted', '/seed/challenge/entry-0003.mp3', 'audio/mpeg', 0, 10, now() + interval '-3 days' + interval '44 hours'
+from public.challenges c where c.slug = 'cozy-farm-ui-set'
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
 select '00000000-0000-4000-9000-000000000004', c.id, '00000000-0000-4000-a000-000000000003', 'Kitchen Machines', 'Kettle, fridge hum, and a drawer of cutlery.', 'Human-Performed', '/seed/challenge/entry-0004.mp3', 'audio/mpeg', 0, 8, now() + interval '-1 days' + interval '3 hours'
 from public.challenges c where c.slug = 'one-minute-foley'
-on conflict (challenge_id, creator_id) do nothing;
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
-select '00000000-0000-4000-9000-000000000005', c.id, '00000000-0000-4000-a000-000000000002', 'Night Drive (Lena''s Mix)', 'Parallel bus compression, tape on the master.', 'Human-Performed', '/seed/challenge/entry-0005.mp3', 'audio/mpeg', 0, 9, now() + interval '-24 days' + interval '30 hours'
+select '00000000-0000-4000-9000-000000000005', c.id, '00000000-0000-4000-a000-000000000002', 'Night Drive (Pursuit Loop)', 'Loops on bar 16; the reverb tail is printed onto the start.', 'Human-Performed', '/seed/challenge/entry-0005.mp3', 'audio/mpeg', 0, 9, now() + interval '-24 days' + interval '30 hours'
 from public.challenges c where c.slug = 'night-drive-mixdown'
-on conflict (challenge_id, creator_id) do nothing;
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 insert into public.challenge_submissions (id, challenge_id, creator_id, title, notes, ai_disclosure, audio_storage_path, mime_type, file_size_bytes, duration_seconds, created_at)
-select '00000000-0000-4000-9000-000000000006', c.id, '00000000-0000-4000-a000-000000000004', 'Night Drive (Wide Mix)', 'Mid/side widening on the pads, mono below 120 Hz.', 'Human-Performed', '/seed/challenge/entry-0006.mp3', 'audio/mpeg', 0, 8, now() + interval '-24 days' + interval '70 hours'
+select '00000000-0000-4000-9000-000000000006', c.id, '00000000-0000-4000-a000-000000000004', 'Night Drive (Low Intensity)', 'A calmer layer meant to sit under the pursuit loop.', 'Human-Performed', '/seed/challenge/entry-0006.mp3', 'audio/mpeg', 0, 8, now() + interval '-24 days' + interval '70 hours'
 from public.challenges c where c.slug = 'night-drive-mixdown'
-on conflict (challenge_id, creator_id) do nothing;
+on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 
 commit;

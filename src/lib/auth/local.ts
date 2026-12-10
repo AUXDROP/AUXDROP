@@ -86,6 +86,7 @@ export function localSignUp(input: SignUpInput, seedUsernames: string[] = []): A
     location: null,
     roles: [],
     externalLinks: [],
+    openToWork: false,
     createdAt: now,
   });
   return { ok: true, user: localSessionUser(id)! };

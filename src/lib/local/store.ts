@@ -5,7 +5,7 @@
  * lost on restart. Never used when Supabase keys are present.
  */
 import { randomBytes } from "node:crypto";
-import type { AiDisclosure, AudioVariant, CreatorRole, ExternalLink, ProjectCategory } from "../types";
+import type { AiDisclosure, AudioVariant, CreatorRole, ExternalLink, GameAudioDetails, ProjectCategory } from "../types";
 
 export interface LocalUser {
   id: string;
@@ -25,6 +25,7 @@ export interface LocalProfile {
   /** Storage paths in project-artwork (same rule as profiles.avatar_url / banner_url). */
   avatarPath?: string | null;
   bannerPath?: string | null;
+  openToWork: boolean;
   createdAt: string;
 }
 
@@ -54,6 +55,7 @@ export interface LocalProject {
   coverImagePath: string;
   externalLinks: ExternalLink[];
   daw: string | null;
+  gameAudio: GameAudioDetails;
   createdAt: string;
   playsCount: number;
   sourceSubmissionId?: string | null;

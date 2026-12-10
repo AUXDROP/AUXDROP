@@ -18,14 +18,14 @@ describe("filterAndSortProjects", () => {
   });
 
   it("filters by category", () => {
-    const r = filterAndSortProjects(all, { ...base, category: "sound_design" });
-    expect(r.map((p) => p.slug).sort()).toEqual(["drift-ambience-study", "reactor-ui-pack"]);
+    const r = filterAndSortProjects(all, { ...base, category: "sfx" });
+    expect(r.map((p) => p.slug).sort()).toEqual(["concrete-bloom", "hollow-creature-vocals"]);
   });
 
   it("searches title, creator, and genre case-insensitively", () => {
     expect(filterAndSortProjects(all, { ...base, q: "NEON" }).map((p) => p.slug)).toEqual(["neon-runner"]);
     expect(filterAndSortProjects(all, { ...base, q: "foleyform" })).toHaveLength(2);
-    expect(filterAndSortProjects(all, { ...base, q: "drill" }).map((p) => p.slug)).toEqual(["concrete-bloom"]);
+    expect(filterAndSortProjects(all, { ...base, q: "destruction" }).map((p) => p.slug)).toEqual(["concrete-bloom"]);
     expect(filterAndSortProjects(all, { ...base, q: "zzz" })).toHaveLength(0);
   });
 
@@ -48,9 +48,9 @@ describe("audio source helpers", () => {
 describe("exploreHref", () => {
   it("omits defaults and keeps other params", () => {
     expect(exploreHref(base, {})).toBe("/");
-    expect(exploreHref({ ...base, q: "lofi" }, { category: "vocals" })).toBe("/?category=vocals&q=lofi");
-    expect(exploreHref({ ...base, category: "vocals" }, { sort: "latest" })).toBe("/?sort=latest&category=vocals");
-    expect(exploreHref(base, { category: "vocals" }, "/projects")).toBe("/projects?category=vocals");
+    expect(exploreHref({ ...base, q: "lofi" }, { category: "foley" })).toBe("/?category=foley&q=lofi");
+    expect(exploreHref({ ...base, category: "foley" }, { sort: "latest" })).toBe("/?sort=latest&category=foley");
+    expect(exploreHref(base, { category: "foley" }, "/projects")).toBe("/projects?category=foley");
     expect(exploreHref(base, {}, "/projects")).toBe("/projects");
   });
 });

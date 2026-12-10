@@ -10,7 +10,7 @@ import {
 } from "@/lib/validation/publish";
 import { AI_DISCLOSURES } from "@/lib/types";
 
-const base = { title: "Night Drive", category: "beat_production", aiDisclosure: "Human-Performed" } as const;
+const base = { title: "Night Drive", category: "game_music", aiDisclosure: "Human-Performed" } as const;
 
 describe("AI disclosure", () => {
   it("accepts exactly Human-Performed, AI-Assisted, and AI-Generated", () => {

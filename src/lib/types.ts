@@ -5,32 +5,38 @@
  */
 
 export const PROJECT_CATEGORIES = [
-  "beat_production",
-  "mixing_mastering",
-  "sound_design",
-  "film_game_audio",
-  "vocals",
-  "session",
+  "sfx",
+  "ui_audio",
+  "ambience",
+  "foley",
+  "game_music",
+  "adaptive_music",
+  "implementation",
 ] as const;
 export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
-  beat_production: "Beat Production",
-  mixing_mastering: "Mixing & Mastering",
-  sound_design: "Sound Design",
-  film_game_audio: "Film & Game Audio",
-  vocals: "Vocals",
-  session: "Session",
+  sfx: "SFX",
+  ui_audio: "UI Audio",
+  ambience: "Ambience",
+  foley: "Foley",
+  game_music: "Game Music",
+  adaptive_music: "Adaptive Music",
+  implementation: "Implementation",
 };
 
 export const AI_DISCLOSURES = ["Human-Performed", "AI-Assisted", "AI-Generated"] as const;
 export type AiDisclosure = (typeof AI_DISCLOSURES)[number];
 
+/** Game-audio roles first; the music roles stay selectable for existing profiles. */
 export const CREATOR_ROLES = [
-  "producer",
-  "mixing_engineer",
   "sound_designer",
   "composer",
+  "audio_implementer",
+  "foley_artist",
+  "dialogue_editor",
+  "mixing_engineer",
+  "producer",
   "vocalist",
   "session_musician",
   "songwriter",
@@ -38,6 +44,9 @@ export const CREATOR_ROLES = [
 export type CreatorRole = (typeof CREATOR_ROLES)[number];
 
 export const ROLE_LABELS: Record<CreatorRole, string> = {
+  audio_implementer: "Audio Implementer",
+  foley_artist: "Foley Artist",
+  dialogue_editor: "Dialogue Editor",
   producer: "Producer",
   mixing_engineer: "Mixing Engineer",
   sound_designer: "Sound Designer",
@@ -49,6 +58,43 @@ export const ROLE_LABELS: Record<CreatorRole, string> = {
 
 export const AUDIO_VARIANTS = ["primary", "comparison_a", "comparison_b"] as const;
 export type AudioVariant = (typeof AUDIO_VARIANTS)[number];
+
+/** Technical facts a creator can declare about a project's audio (all optional). */
+export const SAMPLE_RATES = [22050, 32000, 44100, 48000, 88200, 96000, 192000] as const;
+export const BIT_DEPTHS = [16, 24, 32] as const;
+export const CHANNEL_LAYOUTS = ["mono", "stereo", "quad", "5.1", "7.1", "ambisonic"] as const;
+export type ChannelLayout = (typeof CHANNEL_LAYOUTS)[number];
+export const CHANNEL_LABELS: Record<ChannelLayout, string> = {
+  mono: "Mono",
+  stereo: "Stereo",
+  quad: "Quad",
+  "5.1": "5.1 surround",
+  "7.1": "7.1 surround",
+  ambisonic: "Ambisonic",
+};
+
+/** Optional game credit + technical specs on a project (creator-declared, never verified by AUXDROP). */
+export interface GameAudioDetails {
+  gameTitle: string | null;
+  studioName: string | null;
+  gameUrl: string | null;
+  toolsUsed: string[];
+  loopable: boolean | null;
+  sampleRateHz: number | null;
+  bitDepth: number | null;
+  channelLayout: ChannelLayout | null;
+}
+
+export const EMPTY_GAME_AUDIO: GameAudioDetails = {
+  gameTitle: null,
+  studioName: null,
+  gameUrl: null,
+  toolsUsed: [],
+  loopable: null,
+  sampleRateHz: null,
+  bitDepth: null,
+  channelLayout: null,
+};
 
 export const SORT_OPTIONS = ["trending", "latest"] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
@@ -111,6 +157,7 @@ export interface ProjectDetail extends ExploreProject {
   productionNotes: string;
   daw: string | null;
   externalLinks: ExternalLink[];
+  gameAudio: GameAudioDetails;
 }
 
 export interface CreatorProfile {
@@ -123,6 +170,7 @@ export interface CreatorProfile {
   bannerUrl: string | null;
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
+  openToWork: boolean;
 }
 
 /** A row in the /creators directory. */

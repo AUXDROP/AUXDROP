@@ -57,7 +57,7 @@ const challengeInput = (extra: Record<string, unknown> = {}) => ({
   slug: "",
   prompt: "Record a beat using only kitchen sounds.",
   rules: "Free entry. One entry per creator.",
-  category: "sound_design",
+  category: "sfx",
   startsAt: new Date(Date.now() - 3600_000).toISOString(),
   endsAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
   allowPortfolioPromotion: true,
@@ -198,7 +198,7 @@ describe("admin challenges", () => {
     const created = await saveChallenge(boss, null, { id: null, challenge: challengeInput() });
     expect(created).toMatchObject({ ok: true, slug: "late-night-foley" });
     if (!created.ok) return;
-    expect(localChallengeRows().find((c) => c.id === created.id)).toMatchObject({ title: "Late Night Foley", category: "sound_design" });
+    expect(localChallengeRows().find((c) => c.id === created.id)).toMatchObject({ title: "Late Night Foley", category: "sfx" });
 
     const edited = await saveChallenge(boss, null, { id: created.id, challenge: challengeInput({ title: "Late Night Foley II", slug: "late-night-foley" }) });
     expect(edited).toMatchObject({ ok: true, slug: "late-night-foley" });

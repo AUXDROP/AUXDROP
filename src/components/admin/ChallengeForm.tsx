@@ -33,7 +33,7 @@ export function ChallengeForm({ challenge }: { challenge: AdminChallenge | null 
   const router = useRouter();
   const [title, setTitle] = useState(challenge?.title ?? "");
   const [slug, setSlug] = useState(challenge?.slug ?? "");
-  const [category, setCategory] = useState<string>(challenge?.category ?? "beat_production");
+  const [category, setCategory] = useState<string>(challenge?.category ?? "sfx");
   const [prompt, setPrompt] = useState(challenge?.prompt ?? "");
   const [rules, setRules] = useState(challenge?.rules ?? DEFAULT_RULES);
   // Filled after mount so the server (UTC) and browser time zones never disagree during hydration.

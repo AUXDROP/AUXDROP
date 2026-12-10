@@ -5,7 +5,7 @@ import type { Challenge } from "@/lib/types";
 
 const T = Date.parse("2026-12-07T12:00:00Z");
 const ch = (id: string, startH: number, endH: number): Challenge => ({
-  id, slug: id, title: id, prompt: "", rules: "", category: "beat_production", coverImageUrl: null,
+  id, slug: id, title: id, prompt: "", rules: "", category: "game_music", coverImageUrl: null,
   startsAt: new Date(T + startH * 3600e3).toISOString(), endsAt: new Date(T + endH * 3600e3).toISOString(),
   allowPortfolioPromotion: true, entryCount: 0,
 });
@@ -42,7 +42,7 @@ describe("entry + promotion schemas", () => {
   });
 
   it("promotion never takes an AI disclosure from the client", () => {
-    const parsed = promoteMetadataSchema.parse({ title: "Rhodes", category: "beat_production", aiDisclosure: "Human-Performed" });
+    const parsed = promoteMetadataSchema.parse({ title: "Rhodes", category: "game_music", aiDisclosure: "Human-Performed" });
     expect(parsed).not.toHaveProperty("aiDisclosure");
   });
 });
