@@ -1,4 +1,4 @@
-import type { ExploreProject } from "../types";
+import { EMPTY_GAME_AUDIO, type ExploreProject } from "../types";
 import { SEED_CREATORS, SEED_PROJECTS, seedCoverPath, seedDisplayBpm } from "./data";
 
 /** Seed data shaped exactly like what the Supabase query returns. */
@@ -32,6 +32,7 @@ export function getSeedExploreProjects(): ExploreProject[] {
         roleLabel: cr.role,
         creditedUsername: cr.creatorId ? creators.get(cr.creatorId)?.username : undefined,
       })),
+      gameAudio: { ...EMPTY_GAME_AUDIO, ...p.gameAudio },
     };
   });
 }

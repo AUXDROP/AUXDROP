@@ -29,7 +29,7 @@ export default async function AuthPage({ searchParams }: { searchParams: SearchP
         <h1 className="font-display text-2xl font-bold">{heading}</h1>
         <p className="text-sm text-ax-silver">
           {mode === "signup"
-            ? "Create a free AUXDROP account to publish projects and build your portfolio."
+            ? "Create your AUXDROP account to publish projects and build your game audio portfolio."
             : "Sign in to publish projects, enter challenges, and manage your portfolio."}
           {next !== "/" && <> You&apos;ll go straight back to where you were.</>}
         </p>

@@ -45,15 +45,24 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
               <br />
               game <span className="text-ax-signal">audio.</span>
             </h1>
-            <p className="mt-3 text-sm text-ax-white/85 sm:text-lg">Show your sound design and game music. Get found by indie studios.</p>
           </div>
+          <dl className="grid max-w-xl gap-2 text-[13px] sm:grid-cols-2 sm:gap-4 sm:text-sm" data-testid="explore-jobs">
+            <div>
+              <dt className="text-[11px] font-bold uppercase tracking-wide text-ax-signal">For studios</dt>
+              <dd className="mt-0.5 text-ax-white/85">Hear SFX, UI, ambience, and music with loop, format, and tool specs. Hire who fits.</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-bold uppercase tracking-wide text-ax-signal">For creators</dt>
+              <dd className="mt-0.5 text-ax-white/85">Show how you design, layer, and implement game audio, with real game credits.</dd>
+            </div>
+          </dl>
           <div className="flex flex-wrap gap-3">
-            <Link href="/projects" className="rounded-full bg-ax-signal px-5 py-2.5 text-sm font-semibold shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">
-              Explore projects →
+            <Link href="/creators?open=1" className="rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold sm:px-5 sm:py-2.5 shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">
+              Find creators open to work →
             </Link>
             <Link
               href={user ? `/u/${user.username}` : authUrl("/publish", "signup")}
-              className="rounded-full border border-ax-white/50 px-5 py-2.5 text-sm font-semibold hover:border-ax-white"
+              className="rounded-full border border-ax-white/50 px-4 py-2 text-sm font-semibold hover:border-ax-white sm:px-5 sm:py-2.5"
             >
               {user ? "View your portfolio" : "Create your portfolio"}
             </Link>

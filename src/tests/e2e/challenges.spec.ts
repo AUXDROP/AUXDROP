@@ -14,7 +14,7 @@ test.describe("/challenges", () => {
     await expect(spot.getByTestId("spotlight-entry-count")).toHaveText(/^\d+$/);
 
     await expect(page.getByRole("heading", { name: "Challenges", exact: true, level: 1 })).toBeVisible();
-    await expect(spot.getByTestId("free-badge")).toHaveText("FREE");
+    await expect(spot.getByTestId("brief-badge")).toHaveText(/game audio brief/i);
     await expect(page.getByTestId("challenge-tab-open")).toHaveAttribute("aria-current", "page");
     await expect(page.locator('[data-testid="challenge-card"][data-status="open"]').first()).toBeVisible();
 

@@ -9,6 +9,7 @@ import { AiBadge } from "./AiBadge";
 import { Avatar } from "@/components/profile/Avatar";
 import { showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
 import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
+import { cardSpecChips, gameCreditLine } from "@/lib/projects/specs";
 
 import { skipOptimizer } from "@/lib/image";
 export { skipOptimizer };
@@ -30,6 +31,8 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
   const ab = hasComparison(project.audio);
   const stats = showcaseProjectStats(project.id);
   const showcase = showcaseCreator(project.creator.username);
+  const credit = gameCreditLine(project.gameAudio);
+  const chips = cardSpecChips(project.gameAudio);
 
   return (
     <article
@@ -84,13 +87,30 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 text-xs">
+      <div className="flex flex-col gap-1.5 px-3.5 pt-2.5" data-testid="card-specs">
+        {credit && (
+          <p className="truncate text-xs text-ax-silver" data-testid="card-game-credit">
+            <span className="text-ax-muted">Game:</span> {credit}
+          </p>
+        )}
+        <ul className="flex flex-wrap gap-1.5" aria-label="Category and specs, as described by the creator">
+          <li className="rounded border border-ax-signal/40 bg-ax-signal/10 px-1.5 py-0.5 text-[11px] font-semibold text-ax-white">
+            {CATEGORY_LABELS[project.category]}
+          </li>
+          {chips.map((c) => (
+            <li key={c} className="tabular rounded border border-ax-border px-1.5 py-0.5 text-[11px] text-ax-silver">
+              {c}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap px-3.5 py-2.5 text-xs">
         {stats ? (
           <StatRow stats={stats} />
         ) : (
           <>
-            <span className="truncate text-ax-silver">{CATEGORY_LABELS[project.category]}</span>
-            {project.bpm !== null && <span className="tabular shrink-0 text-ax-muted">· {project.bpm} BPM</span>}
+            {project.bpm !== null && <span className="tabular shrink-0 text-ax-muted">{project.bpm} BPM</span>}
           </>
         )}
         <AiBadge value={project.aiDisclosure} className="ml-auto shrink-0" />

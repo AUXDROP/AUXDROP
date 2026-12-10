@@ -2,7 +2,7 @@
  * Read model for the no-Supabase backends: built-in seed projects plus
  * (in "local" mode) projects published to the in-memory store.
  */
-import { EMPTY_GAME_AUDIO, type CreatorProfile, type ExploreProject, type ProjectDetail } from "../types";
+import { type CreatorProfile, type ExploreProject, type ProjectDetail } from "../types";
 import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
 import { getSeedExploreProjects } from "../seed/to-explore";
 import { isLocallyHidden, localStore, type LocalProject } from "../local/store";
@@ -78,7 +78,6 @@ export function getLocalProjectDetails(includeLocal: boolean): ProjectDetail[] {
     productionNotes: seedById.get(p.id)?.productionNotes ?? "",
     daw: null,
     externalLinks: [],
-    gameAudio: { ...EMPTY_GAME_AUDIO, ...seedById.get(p.id)?.gameAudio },
   }));
   const visible = (p: ProjectDetail) => !isLocallyHidden("project", p.id, p.creator.id);
   if (!includeLocal) return seed.filter(visible);

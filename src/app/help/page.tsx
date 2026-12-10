@@ -5,7 +5,7 @@ import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_IMAGE_BYTES } from "@/lib/valid
 
 export const metadata: Metadata = pageMetadata({
   title: "Help",
-  description: "How publishing, upload limits, free challenges, reporting, and your account work on AUXDROP.",
+  description: "How publishing, upload limits, game audio briefs, reporting, and your account work on AUXDROP.",
   path: "/help",
 });
 

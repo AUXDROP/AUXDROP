@@ -21,3 +21,23 @@ export function specRows(g: GameAudioDetails): { label: string; value: string }[
 export function hasGameCredit(g: GameAudioDetails): boolean {
   return !!(g.gameTitle || g.studioName || g.gameUrl);
 }
+
+/**
+ * Short spec chips for a project card ("Loops", "48 kHz · 24-bit", "Mono", tools),
+ * so a studio sees implementation fit at a glance. Creator-declared facts only.
+ */
+export function cardSpecChips(g: GameAudioDetails, maxTools = 2): string[] {
+  const chips: string[] = [];
+  if (g.loopable) chips.push("Loops");
+  const format = [g.sampleRateHz ? formatSampleRate(g.sampleRateHz) : null, g.bitDepth ? `${g.bitDepth}-bit` : null].filter(Boolean);
+  if (format.length) chips.push(format.join(" · "));
+  if (g.channelLayout) chips.push(CHANNEL_LABELS[g.channelLayout]);
+  chips.push(...g.toolsUsed.slice(0, maxTools));
+  return chips;
+}
+
+/** "Glass District · Northwall Interactive", or whichever half is present. */
+export function gameCreditLine(g: GameAudioDetails): string | null {
+  const parts = [g.gameTitle, g.studioName].filter((x): x is string => !!x);
+  return parts.length ? parts.join(" · ") : null;
+}
