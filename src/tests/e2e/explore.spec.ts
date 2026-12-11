@@ -25,7 +25,7 @@ test.describe("Explore", () => {
     await expect(page.getByTestId("explore-intro")).toContainText("A home for game audio.");
     await expect(page.getByTestId("explore-jobs")).toContainText("For studios");
     await expect(page.getByTestId("explore-jobs")).toContainText("For creators");
-    await expect(page.getByRole("link", { name: /Find creators open to work/ })).toHaveAttribute("href", "/creators?open=1");
+    await expect(page.getByTestId("hero-studios")).toHaveAttribute("href", "/studios");
 
     // Cards show game credit and creator-declared specs at a glance.
     const glass = page.locator('[data-testid="project-card"]', { hasText: "Glass District (Dry / In-Game)" });

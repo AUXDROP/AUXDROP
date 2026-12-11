@@ -5,7 +5,19 @@
  * lost on restart. Never used when Supabase keys are present.
  */
 import { randomBytes } from "node:crypto";
-import type { AiDisclosure, AudioVariant, CreatorRole, ExternalLink, GameAudioDetails, ProjectCategory } from "../types";
+import type {
+  AiDisclosure,
+  AudioVariant,
+  CreatorRole,
+  EngineTarget,
+  ExternalLink,
+  GameAudioDetails,
+  InquiryEmailStatus,
+  InquiryKind,
+  LicenseType,
+  PackFileFormat,
+  ProjectCategory,
+} from "../types";
 
 export interface LocalUser {
   id: string;
@@ -103,7 +115,7 @@ export interface LocalUploadLogEntry {
 export interface LocalReport {
   id: string;
   reporterId: string | null;
-  targetType: "project" | "profile" | "challenge_submission";
+  targetType: "project" | "profile" | "challenge_submission" | "pack";
   targetId: string;
   reason: string;
   details: string;
@@ -138,6 +150,50 @@ export interface LocalModerationAction {
   createdAt: string;
 }
 
+/** Mirrors public.packs + pack_items + pack_deliverables (migration 20261213000000). */
+export interface LocalPack {
+  id: string;
+  creatorId: string;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  category: ProjectCategory;
+  coverImagePath: string;
+  storeUrl: string;
+  priceLabel: string | null;
+  licenseType: LicenseType;
+  licenseNotes: string;
+  aiDisclosure: AiDisclosure;
+  fileCount: number | null;
+  fileFormats: PackFileFormat[];
+  sampleRateHz: number | null;
+  bitDepth: number | null;
+  loopable: boolean | null;
+  ucsNamed: boolean;
+  itemIds: string[];
+  deliverables: { id: string; target: EngineTarget; engineVersion: string; includes: string; testedOn: string }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Mirrors public.inquiries. */
+export interface LocalInquiry {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  packId: string | null;
+  kind: InquiryKind;
+  studioName: string | null;
+  projectUrl: string | null;
+  subject: string;
+  message: string;
+  replyEmail: string;
+  emailStatus: InquiryEmailStatus;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export interface LocalStore {
   secret: string;
   users: Map<string, LocalUser>;
@@ -153,6 +209,11 @@ export interface LocalStore {
   challenges: Map<string, LocalChallenge>;
   deletedChallenges: Set<string>;
   moderationLog: LocalModerationAction[];
+  // Stage 3 + 4
+  packs: Map<string, LocalPack>;
+  inquiries: Map<string, LocalInquiry>;
+  /** `${blockerId}:${blockedId}` */
+  inquiryBlocks: Set<string>;
 }
 
 /** Hard cap on bytes held in memory across all local uploads. */
@@ -177,6 +238,9 @@ export function localStore(): LocalStore {
       challenges: new Map(),
       deletedChallenges: new Set(),
       moderationLog: [],
+      packs: new Map(),
+      inquiries: new Map(),
+      inquiryBlocks: new Set(),
     };
   }
   // A dev server that started before Slice 4 keeps its old store across hot reloads.
@@ -186,6 +250,9 @@ export function localStore(): LocalStore {
   st.challenges ??= new Map();
   st.deletedChallenges ??= new Set();
   st.moderationLog ??= [];
+  st.packs ??= new Map();
+  st.inquiries ??= new Map();
+  st.inquiryBlocks ??= new Set();
   return st;
 }
 
@@ -203,12 +270,15 @@ export function resetLocalStore(): void {
   s.challenges.clear();
   s.deletedChallenges.clear();
   s.moderationLog.length = 0;
+  s.packs.clear();
+  s.inquiries.clear();
+  s.inquiryBlocks.clear();
 }
 
 export const hiddenKey = (targetType: string, id: string) => `${targetType}:${id}`;
 
 /** Local mirror of the RLS rule: hidden rows (and anything by a hidden creator) are not public. */
-export function isLocallyHidden(targetType: "project" | "profile" | "challenge_submission", id: string, creatorId?: string): boolean {
+export function isLocallyHidden(targetType: "project" | "profile" | "challenge_submission" | "pack", id: string, creatorId?: string): boolean {
   const h = localStore().hidden;
   if (h.size === 0) return false;
   if (h.has(hiddenKey(targetType, id))) return true;

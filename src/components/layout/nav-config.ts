@@ -6,6 +6,8 @@
 export const NAV_ITEMS = [
   { href: "/", label: "Explore", icon: "explore", enabled: true },
   { href: "/projects", label: "Projects", icon: "projects", enabled: true },
+  // Stage 3: pack listings that link out to the creator's own store.
+  { href: "/packs", label: "Packs", icon: "packs", enabled: true },
   { href: "/creators", label: "Creators", icon: "creators", enabled: true },
   // Free game-audio briefs: kept, but below the core sections (Stage 1 plan).
   { href: "/challenges", label: "Challenges", icon: "challenges", enabled: true },
@@ -13,6 +15,7 @@ export const NAV_ITEMS = [
 
 /** Secondary links under the sections (rail on desktop, footer on phones). */
 export const INFO_LINKS = [
+  { href: "/studios", label: "For studios", icon: "studios" },
   { href: "/about", label: "About", icon: "about" },
   { href: "/help", label: "Help", icon: "help" },
 ] as const;

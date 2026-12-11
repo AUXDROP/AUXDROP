@@ -174,6 +174,25 @@ export async function getProjectsByIds(ids: string[]): Promise<ExploreProject[]>
   return ids.map((id) => byId.get(id)).filter((p): p is ExploreProject => !!p);
 }
 
+/** Published projects by id with full detail (stems included), in the order given. Used by pack pages. */
+export async function getProjectDetailsByIds(ids: string[]): Promise<ProjectDetail[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    const byId = new Map(localSource().projects.map((p) => [p.id, p]));
+    return ids.map((id) => byId.get(id)).filter((p): p is ProjectDetail => !!p);
+  }
+  const { data, error } = await supabase.from("projects").select(PROJECT_COLUMNS).in("id", ids).eq("is_published", true);
+  if (error || !data) {
+    if (error) console.error("[packs] project lookup failed:", error.message);
+    // Seed packs (served when the packs table is missing) point at seed projects.
+    const seed = new Map(getLocalProjectDetails(false).map((p) => [p.id, p]));
+    return ids.map((id) => seed.get(id)).filter((p): p is ProjectDetail => !!p);
+  }
+  const byId = new Map((data as unknown as ProjectRow[]).map((r) => [r.id, toProjectDetail(r)]));
+  return ids.map((id) => byId.get(id)).filter((p): p is ProjectDetail => !!p);
+}
+
 interface ProjectRow {
   id: string;
   slug: string;

@@ -8,22 +8,25 @@ import { ROLE_LABELS } from "@/lib/types";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { Avatar } from "@/components/profile/Avatar";
 import { SearchField } from "@/components/layout/SearchField";
+import { PackCard } from "@/components/packs/PackCard";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-const TABS = ["projects", "creators"] as const;
+const TABS = ["projects", "creators", "packs"] as const;
+const TAB_LABELS: Record<(typeof TABS)[number], string> = { projects: "Projects", creators: "Creators", packs: "Packs" };
 type Tab = (typeof TABS)[number];
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 80);
-  const results = q.length >= MIN_QUERY_LENGTH ? await searchCatalog(q) : { projects: [], creators: [] };
-  const counts = { projects: results.projects.length, creators: results.creators.length };
+  const results = q.length >= MIN_QUERY_LENGTH ? await searchCatalog(q) : { projects: [], creators: [], packs: [] };
+  const counts = { projects: results.projects.length, creators: results.creators.length, packs: results.packs.length };
   // Default to whichever tab has results (projects first).
   const requested = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : null;
-  const tab: Tab = requested ?? (counts.projects === 0 && counts.creators > 0 ? "creators" : "projects");
+  const tab: Tab =
+    requested ?? (counts.projects > 0 ? "projects" : counts.creators > 0 ? "creators" : counts.packs > 0 ? "packs" : "projects");
   const tabHref = (t: Tab) => `/search?${new URLSearchParams({ q, tab: t })}`;
 
   return (
@@ -36,7 +39,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       </div>
 
       {q.length < MIN_QUERY_LENGTH ? (
-        <p className="text-sm text-ax-silver" data-testid="search-hint">Search projects and creators by title, name, genre, role, or location. Typos are fine.</p>
+        <p className="text-sm text-ax-silver" data-testid="search-hint">Search projects, creators, and packs by title, name, genre, role, tool, engine, or location. Typos are fine.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
@@ -52,7 +55,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   data-testid={`search-tab-${t}`}
                   className={clsx("rounded-full px-3 py-1 text-sm font-semibold", tab === t ? "bg-ax-white text-ax-black" : "text-ax-silver hover:text-ax-white")}
                 >
-                  {t === "projects" ? "Projects" : "Creators"} <span className="tabular">{counts[t]}</span>
+                  {TAB_LABELS[t]} <span className="tabular">{counts[t]}</span>
                 </Link>
               ))}
             </nav>
@@ -65,6 +68,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               </section>
             ) : (
               <Empty q={q} what="projects" />
+            ))}
+
+          {tab === "packs" &&
+            (results.packs.length > 0 ? (
+              <section aria-label="Packs" data-testid="search-packs" className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+                {results.packs.map((p) => <PackCard key={p.id} pack={p} />)}
+              </section>
+            ) : (
+              <Empty q={q} what="packs" />
             ))}
 
           {tab === "creators" &&

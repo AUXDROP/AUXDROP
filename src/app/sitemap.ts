@@ -8,6 +8,8 @@ export const revalidate = 3600;
 const STATIC_PAGES: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
   { path: "/", priority: 1, changeFrequency: "daily" },
   { path: "/projects", priority: 0.9, changeFrequency: "daily" },
+  { path: "/packs", priority: 0.9, changeFrequency: "daily" },
+  { path: "/studios", priority: 0.8, changeFrequency: "weekly" },
   { path: "/challenges", priority: 0.9, changeFrequency: "daily" },
   { path: "/creators", priority: 0.8, changeFrequency: "daily" },
   { path: "/about", priority: 0.5, changeFrequency: "monthly" },
@@ -33,6 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: date(c.updatedAt),
       changeFrequency: "weekly" as const,
       priority: 0.7,
+    })),
+    ...data.packs.map((p) => ({
+      url: absoluteUrl(`/packs/${encodeURIComponent(p.slug)}`),
+      lastModified: date(p.updatedAt),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
     ...data.challenges.map((c) => ({
       url: absoluteUrl(`/challenges/${encodeURIComponent(c.slug)}`),

@@ -6,6 +6,7 @@ import { getAdminContext } from "@/lib/moderation/backend-for-user";
 import {
   deleteChallenge,
   prepareChallengeCover,
+  removePackLabel,
   reviewReport,
   saveChallenge,
   setContentHidden,
@@ -68,6 +69,15 @@ export async function deleteChallengeAction(id: string): Promise<Result<object>>
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Challenge not found." };
   return asAdmin("deleteChallenge", async (b) => {
     const res = await deleteChallenge(b, id);
+    if (res.ok) revalidatePublic();
+    return res;
+  });
+}
+
+/** Remove a misleading creator-tested label from a pack (logged in moderation_actions). */
+export async function removePackLabelAction(input: unknown): Promise<Result<object>> {
+  return asAdmin("removePackLabel", async (b) => {
+    const res = await removePackLabel(b, input);
     if (res.ok) revalidatePublic();
     return res;
   });

@@ -9,7 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { hiddenKey, localStore, type LocalReport } from "../local/store";
-import { SEED_CHALLENGE_ENTRIES, SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
+import { SEED_CHALLENGE_ENTRIES, SEED_CREATORS, SEED_PACKS, SEED_PROJECTS } from "../seed/data";
 import { limiter } from "../rate-limit";
 import { localChallengeRows } from "../challenges/local-source";
 import type { ReportTarget } from "../validation/moderation";
@@ -44,6 +44,10 @@ function findTarget(type: ReportTarget, id: string): { ownerId: string; label: s
   if (type === "profile") {
     const p = s.profiles.get(id) ?? SEED_CREATORS.find((x) => x.id === id);
     return p ? { ownerId: p.id, label: `${p.displayName} (@${p.username})`, href: `/u/${p.username}` } : null;
+  }
+  if (type === "pack") {
+    const p = s.packs.get(id) ?? SEED_PACKS.find((x) => x.id === id);
+    return p ? { ownerId: p.creatorId, label: p.title, href: `/packs/${p.slug}` } : null;
   }
   const e = s.submissions.get(id) ?? SEED_CHALLENGE_ENTRIES.find((x) => x.id === id);
   if (!e) return null;
@@ -228,6 +232,18 @@ export function createLocalModerationBackend(userId: string): ModerationBackend 
       s.deletedChallenges.add(id);
       log("challenge_delete", "challenge", id, c.slug);
       return { ok: true };
+    },
+    async removePackLabel(deliverableId, note) {
+      if (!(await backend.isAdmin())) return { ok: false, error: "Admins only." };
+      for (const p of s.packs.values()) {
+        const d = p.deliverables.find((x) => x.id === deliverableId);
+        if (d) {
+          p.deliverables = p.deliverables.filter((x) => x.id !== deliverableId);
+          log("label_remove", "pack", p.id, `${d.target} ${d.engineVersion}${note ? `: ${note}` : ""}`);
+          return { ok: true };
+        }
+      }
+      return { ok: false, error: "Label not found." };
     },
   };
   return backend;

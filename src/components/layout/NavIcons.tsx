@@ -13,6 +13,18 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="M3.5 9h17M8 14h4" />
     </>
   ),
+  packs: (
+    <>
+      <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z" />
+      <path d="M4 8.5 12 13l8-4.5M12 13v7" />
+    </>
+  ),
+  studios: (
+    <>
+      <rect x="3.5" y="7" width="17" height="12" rx="2" />
+      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
+    </>
+  ),
   challenges: (
     <>
       <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />

@@ -38,6 +38,19 @@ export default async function AccountPage() {
         </div>
       </section>
 
+      <section className={card} aria-labelledby="inquiries-h">
+        <h2 id="inquiries-h" className="font-display text-lg font-semibold">Inquiries &amp; packs</h2>
+        <p className="text-sm text-ax-silver">Messages from studios, what you&apos;ve sent, and your pack listings.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/account/inquiries" data-testid="inquiries-link" className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+            Open inquiries
+          </Link>
+          <Link href="/packs/new" className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+            List a pack
+          </Link>
+        </div>
+      </section>
+
       {isAdmin && (
         <section className={`${card} border-ax-signal/40`} aria-labelledby="admin-h">
           <h2 id="admin-h" className="font-display text-lg font-semibold">Admin</h2>
@@ -51,7 +64,7 @@ export default async function AccountPage() {
       <section className={card} aria-labelledby="export-h">
         <h2 id="export-h" className="font-display text-lg font-semibold">Export your data</h2>
         <p className="text-sm text-ax-silver">
-          Download a JSON file with your account, profile, projects, credits, challenge entries, reports, and upload history.
+          Download a JSON file with your account, profile, projects, packs, credits, challenge entries, inquiries, reports, and upload history.
         </p>
         <a href="/api/account/export" download data-testid="export-data"
           className="self-start rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
@@ -72,7 +85,7 @@ export default async function AccountPage() {
       <section className={`${card} border-status-error/40`} aria-labelledby="delete-h">
         <h2 id="delete-h" className="font-display text-lg font-semibold text-status-error">Delete account</h2>
         <p className="text-sm text-ax-silver">
-          Permanently removes your profile, projects, uploaded audio and artwork, and challenge entries. Credits on other
+          Permanently removes your profile, projects, packs, inquiries, uploaded audio and artwork, and challenge entries. Credits on other
           creators&apos; projects keep your name but stop linking to you. This can&apos;t be undone, so export your data first.
         </p>
         <DeleteAccountForm username={user.username} />

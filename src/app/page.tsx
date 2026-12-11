@@ -57,8 +57,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
             </div>
           </dl>
           <div className="flex flex-wrap gap-3">
-            <Link href="/creators?open=1" className="rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold sm:px-5 sm:py-2.5 shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">
-              Find creators open to work →
+            <Link href="/studios" data-testid="hero-studios" className="rounded-full bg-ax-signal px-4 py-2 text-sm font-semibold sm:px-5 sm:py-2.5 shadow-[0_0_24px_rgb(255_59_48/0.35)] hover:bg-ax-signal/90">
+              Find audio for your game →
             </Link>
             <Link
               href={user ? `/u/${user.username}` : authUrl("/publish", "signup")}

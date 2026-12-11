@@ -48,7 +48,7 @@ test.describe("SEO", () => {
 
     await page.goto("/challenges/cozy-farm-ui-set");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/challenges\/cozy-farm-ui-set$/);
-    expect((await jsonLd(page)).some((d) => d["@type"] === "Event" && d.isAccessibleForFree === true)).toBe(true);
+    expect((await jsonLd(page)).some((d) => d["@type"] === "Event" && !("isAccessibleForFree" in d))).toBe(true);
     expect((await request.get("/challenges/cozy-farm-ui-set/opengraph-image")).status()).toBe(200);
   });
 

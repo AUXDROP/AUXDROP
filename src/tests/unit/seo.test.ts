@@ -100,14 +100,16 @@ describe("structured data", () => {
     expect(ld.hasPart.length).toBe(projects.length);
   });
 
-  it("describes a challenge as a free online Event", () => {
+  it("describes a challenge as an online Event, with no 'free' or price claims", () => {
     const c: Challenge = {
       id: "x", slug: "flip", title: "Flip", prompt: "Flip it.", rules: "", category: "game_music", coverImageUrl: null,
       startsAt: "2026-12-01T00:00:00Z", endsAt: "2026-12-20T00:00:00Z", allowPortfolioPromotion: true, entryCount: 3,
     };
-    expect(challengeJsonLd(c)).toMatchObject({
+    const ld = challengeJsonLd(c);
+    expect(ld).not.toHaveProperty("isAccessibleForFree");
+    expect(ld).not.toHaveProperty("offers");
+    expect(ld).toMatchObject({
       "@type": "Event",
-      isAccessibleForFree: true,
       startDate: c.startsAt,
       endDate: c.endsAt,
       eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",

@@ -7,6 +7,7 @@ import { useAudioStore } from "@/components/audio/audio-store";
 import { PauseIcon, PlayIcon } from "@/components/audio/icons";
 import { effectiveGains, playheadPosition, type StemChannel } from "@/lib/audio/stem-mix";
 import { formatDuration } from "@/lib/validation/audio";
+import { acquireAudioContext, disposeEngine, releaseAudioContext, suspendIdle } from "@/lib/audio/web-audio";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
@@ -19,6 +20,8 @@ interface Engine {
   /** ctx.currentTime at which position 0 played (valid while playing). */
   startedAt: number;
 }
+
+const allNodes = (e: Engine): AudioNode[] => [...e.sources, ...e.gains, e.master];
 
 /** Fades gain changes over ~20 ms so solo/mute/intensity moves don't click. */
 const RAMP = 0.02;
@@ -60,6 +63,8 @@ export function StemMixer({
   );
   const engine = useRef<Engine | null>(null);
   const raf = useRef<number | null>(null);
+  const mounted = useRef(true);
+  const engineKey = `mixer:${ownerId}`;
   const loopRef = useRef(loop);
   loopRef.current = loop;
 
@@ -102,6 +107,7 @@ export function StemMixer({
       setPlaying(false);
       setPosition(pos);
       if (release) releaseStems(ownerId);
+      suspendIdle(engine.current?.ctx);
     },
     [currentPosition, stopSources, releaseStems, ownerId],
   );
@@ -131,6 +137,7 @@ export function StemMixer({
         setPlaying(false);
         setPosition(0);
         releaseStems(ownerId);
+        suspendIdle(engine.current?.ctx);
       };
       e.startedAt = at - from;
       claimStems(ownerId);
@@ -149,33 +156,56 @@ export function StemMixer({
   const load = useCallback(async () => {
     setStatus("loading");
     setError(null);
+    let ctx: AudioContext | null = null;
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new Ctx();
-      const master = ctx.createGain();
-      master.connect(ctx.destination);
+      // One live AudioContext app-wide: another mixer or scene preview is disposed
+      // here, and this one is disposed if another takes over later.
+      const live = acquireAudioContext(engineKey, () => {
+        if (raf.current !== null) cancelAnimationFrame(raf.current);
+        raf.current = null;
+        disposeEngine(engine.current ? { ctx: engine.current.ctx, nodes: allNodes(engine.current) } : null);
+        engine.current = null;
+        if (!mounted.current) return;
+        setPlaying(false);
+        setStatus("idle");
+        releaseStems(ownerId);
+      });
+      ctx = live;
+      const master = live.createGain();
+      master.connect(live.destination);
       const buffers = await Promise.all(
         ordered.map(async (s) => {
           const res = await fetch(s.url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return ctx.decodeAudioData(await res.arrayBuffer());
+          return live.decodeAudioData(await res.arrayBuffer());
         }),
       );
       const gainNodes = buffers.map((_, i) => {
-        const g = ctx.createGain();
+        const g = live.createGain();
         g.gain.value = gainsRef.current[i] ?? 1;
         g.connect(master);
         return g;
       });
-      engine.current = { ctx, master, gains: gainNodes, buffers, sources: [], startedAt: 0 };
+      if (!mounted.current) {
+        // Unmounted (route change) while decoding: free everything now.
+        disposeEngine({ ctx: live, nodes: [master, ...gainNodes] });
+        releaseAudioContext(engineKey);
+        return;
+      }
+      engine.current = { ctx: live, master, gains: gainNodes, buffers, sources: [], startedAt: 0 };
       setDuration(Math.min(...buffers.map((b) => b.duration)));
       setStatus("ready");
       await start(0);
     } catch {
+      if (ctx && !engine.current) {
+        disposeEngine({ ctx, nodes: [] });
+        releaseAudioContext(engineKey);
+      }
+      if (!mounted.current) return;
       setStatus("error");
       setError("The stems couldn't be loaded. Try again.");
     }
-  }, [ordered, start]);
+  }, [ordered, start, engineKey, ownerId, releaseStems]);
 
   // ---- effects -------------------------------------------------------------
 
@@ -196,27 +226,19 @@ export function StemMixer({
     if (playing && stemOwner !== ownerId) pause(false);
   }, [stemOwner, playing, ownerId, pause]);
 
-  // Unmount: stop and free the decoded audio.
-  useEffect(
-    () => () => {
-      const e = engine.current;
+  // Unmount (route change): stop sources, disconnect every node, close the context.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (raf.current !== null) cancelAnimationFrame(raf.current);
-      if (e) {
-        e.sources.forEach((s) => {
-          s.onended = null;
-          try {
-            s.stop();
-          } catch {
-            /* already stopped */
-          }
-        });
-        void e.ctx.close();
-      }
+      const e = engine.current;
+      disposeEngine(e ? { ctx: e.ctx, nodes: allNodes(e) } : null);
       engine.current = null;
+      releaseAudioContext(engineKey);
       useAudioStore.getState().releaseStems(ownerId);
-    },
-    [ownerId],
-  );
+    };
+  }, [ownerId, engineKey]);
 
   // ---- UI --------------------------------------------------------------------
 
