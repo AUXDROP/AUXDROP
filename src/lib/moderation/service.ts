@@ -92,6 +92,8 @@ export interface ModerationBackend {
   insertChallenge(row: ChallengeRow): Promise<Result<{ id: string; slug: string }>>;
   updateChallenge(id: string, row: ChallengeRow): Promise<Result<{ id: string; slug: string }>>;
   deleteChallenge(id: string): Promise<Result<object>>;
+  /** Removes a creator-tested engine label (remove_pack_label(), logged). */
+  removePackLabel(deliverableId: string, note: string): Promise<Result<object>>;
 }
 
 const NOT_ADMIN = { ok: false as const, error: "Admins only." };
@@ -237,4 +239,14 @@ export async function deleteChallenge(mod: ModerationBackend, id: string): Promi
   if (!c) return { ok: false, error: "Challenge not found." };
   if (c.entryCount > 0) return { ok: false, error: "This challenge has entries, so it can't be deleted. Edit its dates to close it instead." };
   return mod.deleteChallenge(id);
+}
+
+/** Admin: remove a misleading creator-tested label from a pack. */
+export async function removePackLabel(mod: ModerationBackend, raw: unknown): Promise<Result<object>> {
+  if (!(await mod.isAdmin())) return NOT_ADMIN;
+  const r = raw as { deliverableId?: unknown; note?: unknown } | null;
+  const id = typeof r?.deliverableId === "string" ? r.deliverableId : "";
+  const note = typeof r?.note === "string" ? r.note.trim().slice(0, 900) : "";
+  if (!id || id.length > 80) return { ok: false, error: "Label not found." };
+  return mod.removePackLabel(id, note);
 }

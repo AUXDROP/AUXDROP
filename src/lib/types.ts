@@ -248,3 +248,108 @@ export interface SessionUser {
   username: string;
   displayName: string;
 }
+
+// ---------------------------------------------------------------------------
+// Stage 3: packs (listings that link out to the creator's own store)
+// ---------------------------------------------------------------------------
+
+export const LICENSE_TYPES = ["royalty_free_unlimited", "royalty_free_single_title", "custom"] as const;
+export type LicenseType = (typeof LICENSE_TYPES)[number];
+export const LICENSE_LABELS: Record<LicenseType, { label: string; hint: string }> = {
+  royalty_free_unlimited: { label: "Royalty-free, unlimited commercial games", hint: "Use in any number of commercial games; no redistribution of the raw files." },
+  royalty_free_single_title: { label: "Royalty-free, one game title", hint: "Use in one commercial game; a new license per extra title." },
+  custom: { label: "Custom terms", hint: "Describe the terms below (at least 10 characters)." },
+};
+
+export const PACK_FILE_FORMATS = ["wav", "flac", "ogg", "mp3", "aiff"] as const;
+export type PackFileFormat = (typeof PACK_FILE_FORMATS)[number];
+
+/** Engines / middleware a creator can say they tested a pack's files in. */
+export const ENGINE_TARGETS = ["unity", "unreal", "godot", "fmod", "wwise"] as const;
+export type EngineTarget = (typeof ENGINE_TARGETS)[number];
+export const ENGINE_LABELS: Record<EngineTarget, string> = {
+  unity: "Unity",
+  unreal: "Unreal Engine",
+  godot: "Godot",
+  fmod: "FMOD",
+  wwise: "Wwise",
+};
+
+export const MAX_PACK_ITEMS = 12;
+
+/** A creator-tested label. AUXDROP does not test files itself. */
+export interface PackDeliverable {
+  id: string;
+  target: EngineTarget;
+  engineVersion: string;
+  includes: string;
+  /** YYYY-MM-DD */
+  testedOn: string;
+}
+
+export interface PackSummary {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  category: ProjectCategory;
+  coverImageUrl: string;
+  storeUrl: string;
+  priceLabel: string | null;
+  licenseType: LicenseType;
+  aiDisclosure: AiDisclosure;
+  fileCount: number | null;
+  fileFormats: PackFileFormat[];
+  sampleRateHz: number | null;
+  bitDepth: number | null;
+  loopable: boolean | null;
+  ucsNamed: boolean;
+  createdAt: string;
+  creator: CreatorSummary;
+  /** Number of preview projects. */
+  itemCount: number;
+  deliverables: PackDeliverable[];
+}
+
+export interface PackDetail extends PackSummary {
+  description: string;
+  licenseNotes: string;
+  /** Preview projects in order (only the visible ones). */
+  items: ProjectDetail[];
+  /** Raw preview project ids in order (for the edit form). */
+  itemIds: string[];
+  /** project-artwork path of the cover (for the edit form). */
+  coverImagePath: string;
+  creatorOpenToWork: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 4: studio inquiries (contact only)
+// ---------------------------------------------------------------------------
+
+export const INQUIRY_KINDS = ["commission", "license", "question"] as const;
+export type InquiryKind = (typeof INQUIRY_KINDS)[number];
+export const INQUIRY_KIND_LABELS: Record<InquiryKind, string> = {
+  commission: "Hire for a project",
+  license: "License a pack or sound",
+  question: "Question",
+};
+
+export type InquiryEmailStatus = "pending" | "sent" | "failed" | "not_configured";
+
+export interface Inquiry {
+  id: string;
+  kind: InquiryKind;
+  subject: string;
+  message: string;
+  studioName: string | null;
+  projectUrl: string | null;
+  /** Shown to the recipient only. */
+  replyEmail: string;
+  emailStatus: InquiryEmailStatus;
+  readAt: string | null;
+  createdAt: string;
+  sender: { id: string; username: string; displayName: string };
+  recipient: { id: string; username: string; displayName: string };
+  pack: { slug: string; title: string } | null;
+}

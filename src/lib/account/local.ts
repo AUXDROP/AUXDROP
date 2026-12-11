@@ -9,7 +9,7 @@ export function exportLocalData(userId: string) {
   const username = profile?.username;
   const projects = [...s.projects.values()].filter((p) => p.creatorId === userId);
   return {
-    format_version: 2,
+    format_version: 3,
     exported_at: new Date().toISOString(),
     account: { id: user.id, email: user.email, created_at: user.createdAt },
     profile: profile ?? null,
@@ -17,7 +17,11 @@ export function exportLocalData(userId: string) {
     credited_on: [...s.projects.values()].flatMap((p) =>
       p.credits.filter((c) => username && c.creditedUsername === username).map((c) => ({ project_id: p.id, ...c })),
     ),
+    packs: [...s.packs.values()].filter((p) => p.creatorId === userId),
     challenge_submissions: [...s.submissions.values()].filter((x) => x.creatorId === userId),
+    inquiries_sent: [...s.inquiries.values()].filter((i) => i.senderId === userId),
+    inquiries_received: [...s.inquiries.values()].filter((i) => i.recipientId === userId),
+    inquiry_blocks: [...s.inquiryBlocks].filter((k) => k.startsWith(`${userId}:`)).map((k) => ({ blocked_id: k.split(":")[1] })),
     moderation_reports_filed: [...s.reports.values()].filter((r) => r.reporterId === userId),
     uploads: s.uploadLog
       .filter((e) => e.userId === userId)
@@ -35,6 +39,9 @@ export function deleteLocalAccount(userId: string): boolean {
     for (const c of p.credits) if (username && c.creditedUsername === username) c.creditedUsername = undefined;
   }
   for (const [id, x] of s.submissions) if (x.creatorId === userId) s.submissions.delete(id);
+  for (const [id, p] of s.packs) if (p.creatorId === userId) s.packs.delete(id);
+  for (const [id, i] of s.inquiries) if (i.senderId === userId || i.recipientId === userId) s.inquiries.delete(id);
+  for (const k of [...s.inquiryBlocks]) if (k.startsWith(`${userId}:`) || k.endsWith(`:${userId}`)) s.inquiryBlocks.delete(k);
   for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);
   for (let i = s.uploadLog.length - 1; i >= 0; i--) if (s.uploadLog[i]!.userId === userId) s.uploadLog.splice(i, 1);
   // Filed reports keep their content but drop the reporter link and details (like delete_my_account()).

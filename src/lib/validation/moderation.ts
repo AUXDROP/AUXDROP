@@ -7,16 +7,24 @@ import { z } from "zod";
 import { categorySchema } from "./project";
 import { MAX_IMAGE_BYTES } from "./audio";
 
-export const REPORT_TARGETS = ["project", "profile", "challenge_submission"] as const;
+export const REPORT_TARGETS = ["project", "profile", "challenge_submission", "pack"] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
 export const REPORT_TARGET_LABELS: Record<ReportTarget, string> = {
   project: "Project",
   profile: "Profile",
   challenge_submission: "Challenge entry",
+  pack: "Pack",
 };
 
-export const REPORT_REASONS = ["copyright", "non_consensual_voice_likeness", "spam", "misleading_ai", "other"] as const;
+export const REPORT_REASONS = [
+  "copyright",
+  "non_consensual_voice_likeness",
+  "spam",
+  "misleading_ai",
+  "misleading_compatibility",
+  "other",
+] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export const REPORT_REASON_LABELS: Record<ReportReason, { label: string; hint: string }> = {
@@ -27,6 +35,10 @@ export const REPORT_REASON_LABELS: Record<ReportReason, { label: string; hint: s
   },
   spam: { label: "Spam", hint: "Ads, scams, repeated uploads, or junk." },
   misleading_ai: { label: "Misleading AI disclosure", hint: "The AI label doesn't match how this was made." },
+  misleading_compatibility: {
+    label: "Misleading engine label",
+    hint: "A creator-tested engine or middleware label doesn't hold up (wrong version, files don't load).",
+  },
   other: { label: "Something else", hint: "Tell us what's wrong below." },
 };
 

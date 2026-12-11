@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { sceneSvg, SEED_SCENES } from "./seed-art.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { SEED_CREATORS, SEED_PROJECTS, seedDisplayBpm, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS } =
+const { SEED_CREATORS, SEED_PROJECTS, seedDisplayBpm, SEED_CHALLENGES, SEED_CHALLENGE_ENTRIES, seedEntryAudioPath, seedChallengeCoverPath, seedCoverPath, SEED_PHOTO_COVERS, SEED_PACKS, seedStoreUrl } =
   await import(path.join(root, "src/lib/seed/data.ts"));
 // Existing audio is kept (encoder output can differ between ffmpeg builds); pass --force to rebuild it.
 const FORCE = process.argv.includes("--force");
@@ -238,6 +238,21 @@ for (const e of SEED_CHALLENGE_ENTRIES) {
     "on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;",
   );
 }
+lines.push("", "-- Sample packs: previews are seed projects; store links point at example.com. No engine labels (never claimed for samples).");
+for (const k of SEED_PACKS) {
+  lines.push(
+    "insert into public.packs (id, creator_id, slug, title, summary, description, category, cover_image_path, store_url, price_label, license_type, license_notes,",
+    "  rights_confirmed, ai_disclosure, file_count, file_formats, sample_rate_hz, bit_depth, loopable, ucs_named, created_at)",
+    `values (${q(k.id)}, ${q(k.creatorId)}, ${q(k.slug)}, ${q(k.title)}, ${q(k.summary)}, ${q(k.description)}, ${q(k.category)}, ${q(seedCoverPath(k.coverFrom))}, ${q(seedStoreUrl(k.slug))}, ${q(k.priceLabel)}, ${q(k.licenseType)}, ${q(k.licenseNotes)},`,
+    `  true, ${q(k.aiDisclosure)}, ${k.fileCount}, ${arr(k.fileFormats)}, ${k.sampleRateHz}, ${k.bitDepth}, ${k.loopable ?? "null"}, ${k.ucsNamed}, ${q(k.createdAt)})`,
+    "on conflict (id) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary, description = excluded.description, category = excluded.category,",
+    "  cover_image_path = excluded.cover_image_path, store_url = excluded.store_url, price_label = excluded.price_label, license_type = excluded.license_type,",
+    "  license_notes = excluded.license_notes, ai_disclosure = excluded.ai_disclosure, file_count = excluded.file_count, file_formats = excluded.file_formats,",
+    "  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, loopable = excluded.loopable, ucs_named = excluded.ucs_named;",
+    `delete from public.pack_items where pack_id = ${q(k.id)};`,
+  );
+  k.itemIds.forEach((pid, i) => lines.push(`insert into public.pack_items (pack_id, project_id, sort_order) values (${q(k.id)}, ${q(pid)}, ${i});`));
+}
 lines.push("", "commit;", "");
 writeFileSync(path.join(root, "supabase/seed.sql"), lines.join("\n"));
-console.log(`Generated ${SEED_PROJECTS.length} projects, ${SEED_CHALLENGES.length} challenges, ${SEED_CHALLENGE_ENTRIES.length} entries (${AUDIO_EXT} audio), artwork, and supabase/seed.sql`);
+console.log(`Generated ${SEED_PROJECTS.length} projects, ${SEED_CHALLENGES.length} challenges, ${SEED_CHALLENGE_ENTRIES.length} entries, ${SEED_PACKS.length} packs (${AUDIO_EXT} audio), artwork, and supabase/seed.sql`);

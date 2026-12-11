@@ -137,6 +137,17 @@ export function createSupabaseModerationBackend(client: SupabaseClient, userId: 
         }
       }
 
+      const packIds = ids("pack");
+      if (packIds.length) {
+        const { data: ks } = await client
+          .from("packs")
+          .select("id, slug, title, hidden_at, creator:profiles!packs_creator_id_fkey ( username )")
+          .in("id", packIds);
+        for (const k of (ks ?? []) as unknown as { id: string; slug: string; title: string; hidden_at: string | null; creator: { username: string } | null }[]) {
+          targets.set(`pack:${k.id}`, { label: k.title, href: `/packs/${k.slug}`, ownerUsername: k.creator?.username ?? null, hidden: !!k.hidden_at });
+        }
+      }
+
       return rows.map(
         (r): AdminReport => ({
           id: r.id,
@@ -213,6 +224,15 @@ export function createSupabaseModerationBackend(client: SupabaseClient, userId: 
       const { data, error } = await client.from("challenges").delete().eq("id", id).select("id");
       if (error) return { ok: false, error: "Couldn't delete the challenge." };
       if (!data?.length) return { ok: false, error: "This challenge has entries, so it can't be deleted." };
+      return { ok: true };
+    },
+    async removePackLabel(deliverableId, note) {
+      const { error } = await client.rpc("remove_pack_label", { p_deliverable_id: deliverableId, p_note: note });
+      if (error) {
+        console.error("[admin] remove_pack_label failed:", error.message);
+        if (/Admins only/.test(error.message)) return { ok: false, error: "Admins only." };
+        return { ok: false, error: /not found|uuid/i.test(error.message) ? "Label not found." : "Couldn't remove the label." };
+      }
       return { ok: true };
     },
   };

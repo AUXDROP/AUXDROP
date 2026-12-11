@@ -8,7 +8,7 @@ const id = "00000000-0000-4000-b000-000000000001";
 
 describe("reportSchema", () => {
   it("accepts every database reason (same list as the moderation_reports CHECK)", () => {
-    expect(REPORT_REASONS).toEqual(["copyright", "non_consensual_voice_likeness", "spam", "misleading_ai", "other"]);
+    expect(REPORT_REASONS).toEqual(["copyright", "non_consensual_voice_likeness", "spam", "misleading_ai", "misleading_compatibility", "other"]);
     for (const reason of REPORT_REASONS) {
       expect(REPORT_REASON_LABELS[reason].label).toBeTruthy();
       expect(reportSchema.safeParse({ targetType: "project", targetId: id, reason, details: "Long enough details" }).success).toBe(true);

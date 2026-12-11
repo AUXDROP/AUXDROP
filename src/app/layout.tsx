@@ -66,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div id="main">{children}</div>
             <footer className="px-4 pb-28 pt-2 text-xs text-ax-muted lg:hidden">
               <nav aria-label="Site" className="flex gap-4">
+                <Link href="/studios" className="hover:text-ax-white">For studios</Link>
                 <Link href="/about" className="hover:text-ax-white">About</Link>
                 <Link href="/help" className="hover:text-ax-white">Help</Link>
               </nav>

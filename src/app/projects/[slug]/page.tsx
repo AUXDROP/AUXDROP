@@ -20,6 +20,10 @@ import { compactNumber, showcaseCreator, showcaseProjectStats } from "@/lib/seed
 import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
 import { FollowButton } from "@/components/showcase/FollowButton";
 import { LikeButton } from "@/components/showcase/LikeButton";
+import { ContactButton } from "@/components/inquiries/ContactButton";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getPacksWithProject } from "@/lib/packs/queries";
+import { PackCard } from "@/components/packs/PackCard";
 
 type Params = Promise<{ slug: string }>;
 
@@ -45,7 +49,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ProjectPage({ params }: { params: Params }) {
   const project = await getProjectBySlug((await params).slug);
   if (!project) notFound();
-  const portfolio = await getCreatorPortfolio(project.creator.username);
+  const [portfolio, viewer, inPacks] = await Promise.all([
+    getCreatorPortfolio(project.creator.username),
+    getCurrentUser(),
+    getPacksWithProject(project.id),
+  ]);
   const more = (portfolio?.projects ?? []).filter((p) => p.id !== project.id).slice(0, 4);
   const track = toPlayableTrack(project);
   const creator = portfolio?.profile;
@@ -178,12 +186,16 @@ export default async function ProjectPage({ params }: { params: Params }) {
                   View portfolio
                 </Link>
               )}
-              <Link
-                href={`/u/${project.creator.username}#links`}
-                className="rounded-lg border border-ax-border px-4 py-2 text-center text-sm font-semibold hover:border-ax-silver"
-              >
-                ✉ Message
-              </Link>
+              {creator?.openToWork && viewer?.id !== project.creator.id ? (
+                <ContactButton username={project.creator.username} displayName={project.creator.displayName} signedIn={!!viewer} />
+              ) : showcase ? (
+                <Link
+                  href={`/u/${project.creator.username}`}
+                  className="rounded-lg border border-ax-border px-4 py-2 text-center text-sm font-semibold hover:border-ax-silver"
+                >
+                  Portfolio
+                </Link>
+              ) : null}
             </div>
           </section>
 
@@ -301,6 +313,15 @@ export default async function ProjectPage({ params }: { params: Params }) {
           )}
         </aside>
       </div>
+
+      {inPacks.length > 0 && (
+        <section aria-labelledby="packs-h" className="mt-12" data-testid="project-in-packs">
+          <h2 id="packs-h" className="font-display mb-4 text-lg font-semibold">In {inPacks.length === 1 ? "this pack" : "these packs"}</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
+            {inPacks.map((p) => <PackCard key={p.id} pack={p} />)}
+          </div>
+        </section>
+      )}
 
       {more.length > 0 && (
         <section aria-labelledby="more-h" className="mt-12">

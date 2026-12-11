@@ -20,6 +20,9 @@ import { ReportButton } from "@/components/moderation/ReportButton";
 import { compactNumber, showcaseCreator } from "@/lib/seed/showcase";
 import { BadgePill, TrophyIcon, VerifiedBadge } from "@/components/showcase/Showcase";
 import { FollowButton } from "@/components/showcase/FollowButton";
+import { ContactButton } from "@/components/inquiries/ContactButton";
+import { PackCard } from "@/components/packs/PackCard";
+import { getPacksByCreator } from "@/lib/packs/queries";
 
 type Params = Promise<{ username: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -46,7 +49,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
   const [data, viewer, sp] = await Promise.all([getCreatorPortfolio(username), getCurrentUser(), searchParams]);
   if (!data) notFound();
   const { profile, projects } = data;
-  const entries = await getEntriesByCreator(profile.id);
+  const [entries, packs] = await Promise.all([getEntriesByCreator(profile.id), getPacksByCreator(profile.id)]);
   const isOwner = viewer?.id === profile.id;
 
   const used = PROJECT_CATEGORIES.filter((c) => projects.some((p) => p.category === c));
@@ -90,10 +93,8 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
             <div className="flex flex-wrap items-center gap-2">
               <CopyLinkButton path={`/u/${profile.username}`} label="Share profile" />
               {!isOwner && showcase && <FollowButton />}
-              {!isOwner && (
-                <a href="#links" className="rounded-lg border border-ax-border px-3.5 py-2 text-sm font-semibold hover:border-ax-silver">
-                  ✉ Message
-                </a>
+              {!isOwner && profile.openToWork && (
+                <ContactButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} className="!px-3.5" />
               )}
               {!isOwner && (
                 <ReportButton targetType="profile" targetId={profile.id} targetLabel={`${profile.displayName} (@${profile.username})`} />
@@ -102,6 +103,9 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
                 <>
                   <Link href="/account/profile" data-testid="edit-profile" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
                     Edit profile
+                  </Link>
+                  <Link href="/packs/new" data-testid="profile-new-pack" className="rounded-full border border-ax-border px-3.5 py-1.5 text-sm font-semibold hover:border-ax-silver">
+                    List a pack
                   </Link>
                   <Link href="/publish" className="rounded-full bg-ax-signal px-3.5 py-1.5 text-sm font-semibold hover:bg-ax-signal/90">
                     Publish
@@ -215,6 +219,16 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
           </div>
         )}
       </section>
+      {packs.length > 0 && (
+        <section aria-labelledby="packs-h" className="mt-10 flex flex-col gap-4" data-testid="profile-packs">
+          <h2 id="packs-h" className="font-display text-lg font-semibold">
+            Packs <span className="tabular text-ax-muted">({packs.length})</span>
+          </h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
+            {packs.map((p) => <PackCard key={p.id} pack={p} />)}
+          </div>
+        </section>
+      )}
       {entries.length > 0 && (
         <section aria-labelledby="entries-h" className="mt-10 flex flex-col gap-4" data-testid="profile-entries">
           <h2 id="entries-h" className="font-display text-lg font-semibold">
@@ -262,9 +276,9 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
                 </li>
               ))}
             </ul>
-            <a href="#links" className="mt-4 block rounded-lg border border-ax-border py-2 text-center text-sm font-semibold hover:border-ax-silver">
-              Inquire for Custom Work
-            </a>
+            {!isOwner && profile.openToWork && (
+              <ContactButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} label="Inquire for custom work" className="mt-4 w-full" />
+            )}
           </section>
         )}
         <section aria-labelledby="glance-h" className={panel}>

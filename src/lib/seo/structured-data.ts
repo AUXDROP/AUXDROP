@@ -1,4 +1,4 @@
-import type { Challenge, CreatorProfile, ExploreProject, ProjectCategory, ProjectDetail } from "../types";
+import type { Challenge, CreatorProfile, ExploreProject, PackDetail, ProjectCategory, ProjectDetail } from "../types";
 import { CATEGORY_LABELS, ROLE_LABELS } from "../types";
 import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "./metadata";
 
@@ -165,9 +165,33 @@ export function challengeJsonLd(c: Challenge): Json {
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
     location: { "@type": "VirtualLocation", url },
-    isAccessibleForFree: true,
-    offers: { "@type": "Offer", price: 0, priceCurrency: "USD", availability: "https://schema.org/InStock", url },
     organizer: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     keywords: CATEGORY_LABELS[c.category],
+  };
+}
+
+/**
+ * A pack page: a CreativeWork collection of its preview recordings. No price,
+ * offers, or engine-compatibility claims (the creator's store sets prices, and
+ * creator-tested labels are not AUXDROP facts).
+ */
+export function packJsonLd(pack: PackDetail): Json {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    "@id": absoluteUrl(`/packs/${pack.slug}#pack`),
+    name: pack.title,
+    description: pack.summary || pack.description || undefined,
+    url: absoluteUrl(`/packs/${pack.slug}`),
+    image: abs(pack.coverImageUrl),
+    genre: CATEGORY_LABELS[pack.category],
+    creator: personRef(pack.creator),
+    dateCreated: pack.createdAt,
+    isPartOf: { "@id": SITE_ID() },
+    hasPart: pack.items.map((i) => ({
+      "@type": isMusicCategory(i.category) ? "MusicRecording" : "AudioObject",
+      name: i.title,
+      url: absoluteUrl(`/projects/${i.slug}`),
+    })),
   };
 }

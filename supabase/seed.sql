@@ -256,4 +256,39 @@ select '00000000-0000-4000-9000-000000000006', c.id, '00000000-0000-4000-a000-00
 from public.challenges c where c.slug = 'night-drive-mixdown'
 on conflict (id) do update set title = excluded.title, notes = excluded.notes, ai_disclosure = excluded.ai_disclosure;
 
+-- Sample packs: previews are seed projects; store links point at example.com. No engine labels (never claimed for samples).
+insert into public.packs (id, creator_id, slug, title, summary, description, category, cover_image_path, store_url, price_label, license_type, license_notes,
+  rights_confirmed, ai_disclosure, file_count, file_formats, sample_rate_hz, bit_depth, loopable, ucs_named, created_at)
+values ('00000000-0000-4000-8c00-000000000001', '00000000-0000-4000-a000-000000000003', 'sci-fi-hud-starter', 'Sci-Fi HUD Starter', 'Blips, confirms, alarms, and a station ambience bed for a sci-fi interface.', 'A starter set for a spaceship or station HUD: short interface sounds that sit on top of a quiet ambience loop. Every UI sound is under 400 ms with a clean tail, and the bed loops without a click.', 'ui_audio', '/seed/art/reactor-ui-pack.jpg', 'https://example.com/auxdrop-sample/sci-fi-hud-starter', 'Pay what you want', 'royalty_free_unlimited', '',
+  true, 'AI-Assisted', 64, array['wav']::text[], 48000, 24, null, true, '2026-12-06T16:00:00Z')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary, description = excluded.description, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, store_url = excluded.store_url, price_label = excluded.price_label, license_type = excluded.license_type,
+  license_notes = excluded.license_notes, ai_disclosure = excluded.ai_disclosure, file_count = excluded.file_count, file_formats = excluded.file_formats,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, loopable = excluded.loopable, ucs_named = excluded.ucs_named;
+delete from public.pack_items where pack_id = '00000000-0000-4000-8c00-000000000001';
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000001', '00000000-0000-4000-b000-000000000003', 0);
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000001', '00000000-0000-4000-b000-000000000008', 1);
+insert into public.packs (id, creator_id, slug, title, summary, description, category, cover_image_path, store_url, price_label, license_type, license_notes,
+  rights_confirmed, ai_disclosure, file_count, file_formats, sample_rate_hz, bit_depth, loopable, ucs_named, created_at)
+values ('00000000-0000-4000-8c00-000000000002', '00000000-0000-4000-a000-000000000001', 'night-shift-music-kit', 'Night Shift Music Kit', 'A cozy loop and a layered chase cue with stems for adaptive scoring.', 'Two cues for an indie game that moves from calm to chase: a lo-fi café loop and a synthwave chase theme split into four intensity layers. The stems share one grid, so a game can fade them in as the action heats up.', 'adaptive_music', '/seed/art/neon-runner.jpg', 'https://example.com/auxdrop-sample/night-shift-music-kit', '$12', 'royalty_free_single_title', '',
+  true, 'AI-Assisted', 9, array['wav', 'ogg']::text[], 48000, 24, true, false, '2026-12-07T10:00:00Z')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary, description = excluded.description, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, store_url = excluded.store_url, price_label = excluded.price_label, license_type = excluded.license_type,
+  license_notes = excluded.license_notes, ai_disclosure = excluded.ai_disclosure, file_count = excluded.file_count, file_formats = excluded.file_formats,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, loopable = excluded.loopable, ucs_named = excluded.ucs_named;
+delete from public.pack_items where pack_id = '00000000-0000-4000-8c00-000000000002';
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000002', '00000000-0000-4000-b000-000000000007', 0);
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000002', '00000000-0000-4000-b000-000000000001', 1);
+insert into public.packs (id, creator_id, slug, title, summary, description, category, cover_image_path, store_url, price_label, license_type, license_notes,
+  rights_confirmed, ai_disclosure, file_count, file_formats, sample_rate_hz, bit_depth, loopable, ucs_named, created_at)
+values ('00000000-0000-4000-8c00-000000000003', '00000000-0000-4000-a000-000000000002', 'city-and-rubble-sfx', 'City & Rubble SFX', 'Destruction one-shots and a city bed, dry and as mixed in-game.', 'Concrete cracks, debris tails, and rebar groans, plus a city ambience delivered both dry and as mixed in-engine so you can hear the difference occlusion makes.', 'sfx', '/seed/art/glass-district-before-after.jpg', 'https://example.com/auxdrop-sample/city-and-rubble-sfx', '$18', 'custom', 'Royalty-free for any number of games by one studio. Contact me for publisher-wide terms.',
+  true, 'Human-Performed', 120, array['wav', 'flac']::text[], 48000, 24, null, true, '2026-12-08T13:30:00Z')
+on conflict (id) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary, description = excluded.description, category = excluded.category,
+  cover_image_path = excluded.cover_image_path, store_url = excluded.store_url, price_label = excluded.price_label, license_type = excluded.license_type,
+  license_notes = excluded.license_notes, ai_disclosure = excluded.ai_disclosure, file_count = excluded.file_count, file_formats = excluded.file_formats,
+  sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth, loopable = excluded.loopable, ucs_named = excluded.ucs_named;
+delete from public.pack_items where pack_id = '00000000-0000-4000-8c00-000000000003';
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000003', '00000000-0000-4000-b000-000000000009', 0);
+insert into public.pack_items (pack_id, project_id, sort_order) values ('00000000-0000-4000-8c00-000000000003', '00000000-0000-4000-b000-000000000002', 1);
+
 commit;

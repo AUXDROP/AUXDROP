@@ -9,7 +9,7 @@
  * Everything here is clearly fictional demo content. Display stats for it
  * (plays, likes, followers) live in ./showcase.ts and apply to seed rows only.
  */
-import type { AiDisclosure, AudioVariant, CreatorRole, GameAudioDetails, ProjectCategory } from "../types";
+import type { AiDisclosure, AudioVariant, CreatorRole, GameAudioDetails, LicenseType, PackFileFormat, ProjectCategory } from "../types";
 
 export interface SeedCreator {
   id: string;
@@ -288,3 +288,67 @@ export const seedStemPath = (slug: string, index: number) => `/seed/audio/${slug
 
 export const seedCoverPath = (key: string) => `/seed/art/${key}.${SEED_PHOTO_COVERS.has(key) ? "jpg" : "svg"}`;
 export const seedChallengeCoverPath = (c: SeedChallenge) => seedCoverPath(`challenge-${c.slug}`);
+
+// ---------------------------------------------------------------------------
+// Packs (Stage 3). Sample listings group a creator's own seed projects as
+// previews. Store links point at example.com because the creators are
+// fictional, and sample packs carry no engine labels (CLAUDE.md: never claim
+// engine compatibility the creator did not test).
+// ---------------------------------------------------------------------------
+
+export interface SeedPack {
+  id: string;
+  slug: string;
+  creatorId: string;
+  title: string;
+  summary: string;
+  description: string;
+  category: ProjectCategory;
+  /** Seed project whose cover the pack uses. */
+  coverFrom: string;
+  priceLabel: string | null;
+  licenseType: LicenseType;
+  licenseNotes: string;
+  aiDisclosure: AiDisclosure;
+  fileCount: number;
+  fileFormats: PackFileFormat[];
+  sampleRateHz: number;
+  bitDepth: number;
+  loopable: boolean | null;
+  ucsNamed: boolean;
+  itemIds: string[];
+  createdAt: string;
+}
+
+const PK = (n: number) => `00000000-0000-4000-8c00-${String(n).padStart(12, "0")}`;
+export const seedStoreUrl = (slug: string) => `https://example.com/auxdrop-sample/${slug}`;
+
+export const SEED_PACKS: SeedPack[] = [
+  {
+    id: PK(1), slug: "sci-fi-hud-starter", creatorId: SEED_CREATORS[2]!.id,
+    title: "Sci-Fi HUD Starter", summary: "Blips, confirms, alarms, and a station ambience bed for a sci-fi interface.",
+    description: "A starter set for a spaceship or station HUD: short interface sounds that sit on top of a quiet ambience loop. Every UI sound is under 400 ms with a clean tail, and the bed loops without a click.",
+    category: "ui_audio", coverFrom: "reactor-ui-pack", priceLabel: "Pay what you want",
+    licenseType: "royalty_free_unlimited", licenseNotes: "", aiDisclosure: "AI-Assisted",
+    fileCount: 64, fileFormats: ["wav"], sampleRateHz: 48000, bitDepth: 24, loopable: null, ucsNamed: true,
+    itemIds: [P(3), P(8)], createdAt: "2026-12-06T16:00:00Z",
+  },
+  {
+    id: PK(2), slug: "night-shift-music-kit", creatorId: SEED_CREATORS[0]!.id,
+    title: "Night Shift Music Kit", summary: "A cozy loop and a layered chase cue with stems for adaptive scoring.",
+    description: "Two cues for an indie game that moves from calm to chase: a lo-fi café loop and a synthwave chase theme split into four intensity layers. The stems share one grid, so a game can fade them in as the action heats up.",
+    category: "adaptive_music", coverFrom: "neon-runner", priceLabel: "$12",
+    licenseType: "royalty_free_single_title", licenseNotes: "", aiDisclosure: "AI-Assisted",
+    fileCount: 9, fileFormats: ["wav", "ogg"], sampleRateHz: 48000, bitDepth: 24, loopable: true, ucsNamed: false,
+    itemIds: [P(7), P(1)], createdAt: "2026-12-07T10:00:00Z",
+  },
+  {
+    id: PK(3), slug: "city-and-rubble-sfx", creatorId: SEED_CREATORS[1]!.id,
+    title: "City & Rubble SFX", summary: "Destruction one-shots and a city bed, dry and as mixed in-game.",
+    description: "Concrete cracks, debris tails, and rebar groans, plus a city ambience delivered both dry and as mixed in-engine so you can hear the difference occlusion makes.",
+    category: "sfx", coverFrom: "glass-district-before-after", priceLabel: "$18",
+    licenseType: "custom", licenseNotes: "Royalty-free for any number of games by one studio. Contact me for publisher-wide terms.", aiDisclosure: "Human-Performed",
+    fileCount: 120, fileFormats: ["wav", "flac"], sampleRateHz: 48000, bitDepth: 24, loopable: null, ucsNamed: true,
+    itemIds: [P(9), P(2)], createdAt: "2026-12-08T13:30:00Z",
+  },
+];

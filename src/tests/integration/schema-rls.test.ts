@@ -141,11 +141,13 @@ describe.skipIf(!url)("database schema + RLS", () => {
     await db.query("delete from challenges where id = $1", [rows[0].id]);
   });
 
-  it("exports the calling user's data (v2: account + uploads)", async () => {
+  it("exports the calling user's data (v3: account + uploads + packs + inquiries)", async () => {
     const data = await as(NIGHTSHIFT, async () => (await db.query("select export_my_data() as d")).rows[0].d);
-    expect(data.format_version).toBe(2);
+    expect(data.format_version).toBe(3);
     expect(data.account.email).toBe("nightshift@seed.auxdrop.invalid");
     expect(data.uploads).toEqual([]);
+    expect(data.packs).toHaveLength(1);
+    expect(data.inquiries_received).toEqual([]);
     expect(data.profile.username).toBe("nightshift");
     expect(data.projects).toHaveLength(2);
     expect(data.projects[0].audio.length).toBeGreaterThan(0);
