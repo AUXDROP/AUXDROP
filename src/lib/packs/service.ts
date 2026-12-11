@@ -18,7 +18,7 @@ export interface PackRowPayload {
   description: string;
   category: string;
   cover_image_path: string;
-  store_url: string;
+  store_url: string | null;
   price_label: string | null;
   license_type: string;
   license_notes: string;

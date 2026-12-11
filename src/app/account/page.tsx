@@ -51,6 +51,23 @@ export default async function AccountPage() {
         </div>
       </section>
 
+      <section className={card} aria-labelledby="selling-h">
+        <h2 id="selling-h" className="font-display text-lg font-semibold">Selling, buying &amp; Scout Desk</h2>
+        <p className="text-sm text-ax-silver">Payouts and sales, packs you bought, custom commissions, and Creator Pro.</p>
+        <div className="flex flex-wrap gap-2">
+          {([
+            ["/account/selling", "Selling & payouts", "selling-link"],
+            ["/account/purchases", "Purchases", "purchases-link"],
+            ["/account/commissions", "Scout Desk", "commissions-link"],
+            ["/account/plan", "Creator Pro", "plan-link"],
+          ] as const).map(([href, label, id]) => (
+            <Link key={href} href={href} data-testid={id} className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
+              {label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {isAdmin && (
         <section className={`${card} border-ax-signal/40`} aria-labelledby="admin-h">
           <h2 id="admin-h" className="font-display text-lg font-semibold">Admin</h2>
@@ -64,7 +81,7 @@ export default async function AccountPage() {
       <section className={card} aria-labelledby="export-h">
         <h2 id="export-h" className="font-display text-lg font-semibold">Export your data</h2>
         <p className="text-sm text-ax-silver">
-          Download a JSON file with your account, profile, projects, packs, credits, challenge entries, inquiries, reports, and upload history.
+          Download a JSON file with your account, profile, projects, packs and files, purchases, sales, commissions, credits, challenge entries, inquiries, reports, and upload history.
         </p>
         <a href="/api/account/export" download data-testid="export-data"
           className="self-start rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">

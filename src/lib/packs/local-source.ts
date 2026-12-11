@@ -56,6 +56,7 @@ export function localPackToDetail(
     coverImagePath: p.coverImagePath,
     storeUrl: p.storeUrl,
     priceLabel: p.priceLabel,
+    priceCents: p.priceCents ?? null,
     licenseType: p.licenseType,
     licenseNotes: p.licenseNotes,
     aiDisclosure: p.aiDisclosure,

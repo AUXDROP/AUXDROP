@@ -9,6 +9,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   "project-artwork": IMAGE_MIME_TYPES,
   "project-audio": AUDIO_MIME_TYPES,
   "challenge-audio": AUDIO_MIME_TYPES,
+  "pack-files": ["audio/wav", "audio/x-wav"],
 };
 
 /**

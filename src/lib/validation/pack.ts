@@ -48,7 +48,15 @@ export const packSchema = z
     summary: z.string().trim().max(200, "200 characters max").default(""),
     description: z.string().trim().max(4000).default(""),
     category: categorySchema,
-    storeUrl: httpsUrlSchema.pipe(z.string().max(500, "Link is too long")),
+    /** Optional: a pack can be sold only on AUXDROP (Stage 5). */
+    storeUrl: z
+      .string()
+      .trim()
+      .max(500, "Link is too long")
+      .nullable()
+      .default("")
+      .refine((v) => !v || httpsUrlSchema.safeParse(v).success, "Use a full https:// link")
+      .transform((v) => (v ? v : null)),
     priceLabel: z
       .string()
       .trim()

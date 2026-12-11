@@ -51,6 +51,7 @@ export async function deleteMyAccount(userId: string): Promise<{ ok: true } | { 
     ["project-artwork", await listAll(admin, "project-artwork", userId)],
     ["project-audio", await listAll(admin, "project-audio", userId)],
     ["challenge-audio", (subs ?? []).map((s) => s.audio_storage_path as string)],
+    ["pack-files", await listAll(admin, "pack-files", userId)],
   ];
   for (const [bucket, paths] of buckets) {
     for (let i = 0; i < paths.length; i += 100) {

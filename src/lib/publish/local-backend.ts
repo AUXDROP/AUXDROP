@@ -12,6 +12,7 @@ import { ARTWORK_BUCKET, type PublishBackend } from "./service";
 import { localChallengeRows } from "../challenges/local-source";
 import { challengeStatus } from "../challenges/status";
 import type { ChannelLayout } from "../types";
+import { PACK_FILE_LIMITS } from "../commerce/fees";
 
 const HOUR = 60 * 60 * 1000;
 export const LOCAL_UPLOADS_PER_HOUR = 40;
@@ -24,7 +25,7 @@ function tokenPayload(bucket: string, path: string, uid: string, exp: number, ma
 
 export function createLocalUploadToken(bucket: string, path: string, uid: string, nowMs = Date.now()): string {
   const exp = Math.floor(nowMs / 1000) + 2 * 60 * 60;
-  const maxBytes = bucket === ARTWORK_BUCKET ? MAX_IMAGE_BYTES : MAX_AUDIO_BYTES;
+  const maxBytes = bucket === ARTWORK_BUCKET ? MAX_IMAGE_BYTES : bucket === "pack-files" ? PACK_FILE_LIMITS.maxFileBytes : MAX_AUDIO_BYTES;
   const mac = createHmac("sha256", localStore().secret).update(tokenPayload(bucket, path, uid, exp, maxBytes)).digest("base64url");
   return `${uid}.${exp}.${maxBytes}.${mac}`;
 }
@@ -62,7 +63,8 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
     checkRateLimit: () => limiter("upload").check(`upload:${userId}`).allowed,
     async logUploads(entries) {
       const since = Date.now() - HOUR;
-      const recent = s.uploadLog.filter((e) => e.userId === userId && e.createdAt > since).length;
+      // Pack files have their own budget (enforce_upload_quota()).
+      const recent = s.uploadLog.filter((e) => e.userId === userId && e.createdAt > since && e.bucket !== "pack-files").length;
       if (recent + entries.length > LOCAL_UPLOADS_PER_HOUR) {
         return { ok: false, error: "You've hit the hourly upload limit. Try again later." };
       }

@@ -9,7 +9,7 @@ export function exportLocalData(userId: string) {
   const username = profile?.username;
   const projects = [...s.projects.values()].filter((p) => p.creatorId === userId);
   return {
-    format_version: 3,
+    format_version: 4,
     exported_at: new Date().toISOString(),
     account: { id: user.id, email: user.email, created_at: user.createdAt },
     profile: profile ?? null,
@@ -18,6 +18,12 @@ export function exportLocalData(userId: string) {
       p.credits.filter((c) => username && c.creditedUsername === username).map((c) => ({ project_id: p.id, ...c })),
     ),
     packs: [...s.packs.values()].filter((p) => p.creatorId === userId),
+    pack_files: [...s.packFiles.values()].filter((f) => f.creatorId === userId),
+    purchases: [...s.orders.values()].filter((o) => o.buyerId === userId),
+    sales: [...s.orders.values()].filter((o) => o.creatorId === userId).map(({ licenseKey: _k, ...o }) => o),
+    commissions: [...s.commissions.values()].filter((c) => c.studioId === userId || c.creatorId === userId),
+    plan: s.plans.get(userId) ?? null,
+    payout_account: s.payouts.has(userId) ? { connected: true } : null,
     challenge_submissions: [...s.submissions.values()].filter((x) => x.creatorId === userId),
     inquiries_sent: [...s.inquiries.values()].filter((i) => i.senderId === userId),
     inquiries_received: [...s.inquiries.values()].filter((i) => i.recipientId === userId),
@@ -39,7 +45,20 @@ export function deleteLocalAccount(userId: string): boolean {
     for (const c of p.credits) if (username && c.creditedUsername === username) c.creditedUsername = undefined;
   }
   for (const [id, x] of s.submissions) if (x.creatorId === userId) s.submissions.delete(id);
-  for (const [id, p] of s.packs) if (p.creatorId === userId) s.packs.delete(id);
+  for (const [id, p] of s.packs) {
+    if (p.creatorId !== userId) continue;
+    s.packs.delete(id);
+    for (const [fid, f] of s.packFiles) if (f.packId === id) s.packFiles.delete(fid);
+    for (const o of s.orders.values()) if (o.packId === id) o.packId = null;
+  }
+  // Orders are financial records: keep them, drop the link to this account (on delete set null).
+  for (const o of s.orders.values()) {
+    if (o.buyerId === userId) o.buyerId = null;
+    if (o.creatorId === userId) o.creatorId = null;
+  }
+  for (const [id, c] of s.commissions) if (c.studioId === userId || c.creatorId === userId) s.commissions.delete(id);
+  s.payouts.delete(userId);
+  s.plans.delete(userId);
   for (const [id, i] of s.inquiries) if (i.senderId === userId || i.recipientId === userId) s.inquiries.delete(id);
   for (const k of [...s.inquiryBlocks]) if (k.startsWith(`${userId}:`) || k.endsWith(`:${userId}`)) s.inquiryBlocks.delete(k);
   for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);

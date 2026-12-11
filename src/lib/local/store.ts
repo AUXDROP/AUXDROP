@@ -8,6 +8,11 @@ import { randomBytes } from "node:crypto";
 import type {
   AiDisclosure,
   AudioVariant,
+  CommissionStatus,
+  OrderKind,
+  OrderStatus,
+  PaymentMode,
+  PlanStatus,
   CreatorRole,
   EngineTarget,
   ExternalLink,
@@ -160,8 +165,10 @@ export interface LocalPack {
   description: string;
   category: ProjectCategory;
   coverImagePath: string;
-  storeUrl: string;
+  storeUrl: string | null;
   priceLabel: string | null;
+  /** AUXDROP price in cents (null = not sold here). */
+  priceCents?: number | null;
   licenseType: LicenseType;
   licenseNotes: string;
   aiDisclosure: AiDisclosure;
@@ -194,6 +201,75 @@ export interface LocalInquiry {
   createdAt: string;
 }
 
+/** Mirrors public.pack_files (migration 20261214000000). */
+export interface LocalPackFile {
+  id: string;
+  packId: string;
+  creatorId: string;
+  storagePath: string;
+  originalName: string;
+  displayName: string;
+  folder: string;
+  ucsCatId: string | null;
+  fileSizeBytes: number;
+  durationSeconds: number;
+  sampleRateHz: number;
+  bitDepth: number;
+  channels: number;
+  loopable: boolean;
+  loopStartSample: number | null;
+  loopEndSample: number | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
+/** Mirrors public.orders. */
+export interface LocalOrder {
+  id: string;
+  kind: OrderKind;
+  buyerId: string | null;
+  creatorId: string | null;
+  packId: string | null;
+  commissionId: string | null;
+  title: string;
+  amountCents: number;
+  feeBps: number;
+  platformFeeCents: number;
+  creatorPayoutCents: number;
+  status: OrderStatus;
+  checkoutSessionId: string | null;
+  paymentIntentId: string | null;
+  licenseKey: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+/** Mirrors public.commissions (+ messages). */
+export interface LocalCommission {
+  id: string;
+  studioId: string;
+  creatorId: string;
+  sourcePackId: string | null;
+  title: string;
+  brief: string;
+  studioName: string | null;
+  projectUrl: string | null;
+  budgetMinCents: number | null;
+  budgetMaxCents: number | null;
+  deadline: string | null;
+  status: CommissionStatus;
+  quoteCents: number | null;
+  quoteNote: string;
+  quoteDue: string | null;
+  paymentMode: PaymentMode | null;
+  paidAt: string | null;
+  deliveryNote: string;
+  deliveryUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages: { id: string; authorId: string; body: string; createdAt: string }[];
+}
+
 export interface LocalStore {
   secret: string;
   users: Map<string, LocalUser>;
@@ -214,6 +290,12 @@ export interface LocalStore {
   inquiries: Map<string, LocalInquiry>;
   /** `${blockerId}:${blockedId}` */
   inquiryBlocks: Set<string>;
+  // Stage 5
+  packFiles: Map<string, LocalPackFile>;
+  orders: Map<string, LocalOrder>;
+  payouts: Map<string, { stripeAccountId: string; chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean }>;
+  plans: Map<string, { plan: "free" | "pro"; status: PlanStatus; stripeCustomerId: string | null; stripeSubscriptionId: string | null; currentPeriodEnd: string | null }>;
+  commissions: Map<string, LocalCommission>;
 }
 
 /** Hard cap on bytes held in memory across all local uploads. */
@@ -241,6 +323,11 @@ export function localStore(): LocalStore {
       packs: new Map(),
       inquiries: new Map(),
       inquiryBlocks: new Set(),
+      packFiles: new Map(),
+      orders: new Map(),
+      payouts: new Map(),
+      plans: new Map(),
+      commissions: new Map(),
     };
   }
   // A dev server that started before Slice 4 keeps its old store across hot reloads.
@@ -253,6 +340,11 @@ export function localStore(): LocalStore {
   st.packs ??= new Map();
   st.inquiries ??= new Map();
   st.inquiryBlocks ??= new Set();
+  st.packFiles ??= new Map();
+  st.orders ??= new Map();
+  st.payouts ??= new Map();
+  st.plans ??= new Map();
+  st.commissions ??= new Map();
   return st;
 }
 
@@ -273,6 +365,11 @@ export function resetLocalStore(): void {
   s.packs.clear();
   s.inquiries.clear();
   s.inquiryBlocks.clear();
+  s.packFiles.clear();
+  s.orders.clear();
+  s.payouts.clear();
+  s.plans.clear();
+  s.commissions.clear();
 }
 
 export const hiddenKey = (targetType: string, id: string) => `${targetType}:${id}`;

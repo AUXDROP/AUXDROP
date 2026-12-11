@@ -46,13 +46,21 @@ describe("pack store links are https only", () => {
     "ftp://example.com/pack.zip",
     "//example.com/pack",
     "foleyform.itch.io/hud",
-    "",
+    " http://x.io",
   ])("rejects %s on save", (storeUrl) => {
     expect(packSchema.safeParse({ ...base, storeUrl }).success).toBe(false);
   });
 
   it("accepts an https store link", () => {
     expect(packSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("a store link is optional (Stage 5: packs can sell only on AUXDROP); blank becomes null", () => {
+    for (const storeUrl of ["", "   ", null]) {
+      const r = packSchema.safeParse({ ...base, storeUrl });
+      expect(r.success).toBe(true);
+      expect(r.success && r.data.storeUrl).toBe(null);
+    }
   });
 
   it("re-checks at render: only https URLs without credentials become hrefs", () => {

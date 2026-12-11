@@ -141,9 +141,9 @@ describe.skipIf(!url)("database schema + RLS", () => {
     await db.query("delete from challenges where id = $1", [rows[0].id]);
   });
 
-  it("exports the calling user's data (v3: account + uploads + packs + inquiries)", async () => {
+  it("exports the calling user's data (v4: account + uploads + packs + inquiries + commerce)", async () => {
     const data = await as(NIGHTSHIFT, async () => (await db.query("select export_my_data() as d")).rows[0].d);
-    expect(data.format_version).toBe(3);
+    expect(data.format_version).toBe(4);
     expect(data.account.email).toBe("nightshift@seed.auxdrop.invalid");
     expect(data.uploads).toEqual([]);
     expect(data.packs).toHaveLength(1);
@@ -151,6 +151,8 @@ describe.skipIf(!url)("database schema + RLS", () => {
     expect(data.profile.username).toBe("nightshift");
     expect(data.projects).toHaveLength(2);
     expect(data.projects[0].audio.length).toBeGreaterThan(0);
+    expect(data.purchases).toEqual([]);
+    expect(data.commissions).toEqual([]);
   });
 
   it("deleting an account cascades owned content and unlinks credits elsewhere", async () => {

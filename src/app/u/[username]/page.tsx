@@ -21,6 +21,8 @@ import { compactNumber, showcaseCreator } from "@/lib/seed/showcase";
 import { BadgePill, TrophyIcon, VerifiedBadge } from "@/components/showcase/Showcase";
 import { FollowButton } from "@/components/showcase/FollowButton";
 import { ContactButton } from "@/components/inquiries/ContactButton";
+import { HireButton } from "@/components/commissions/HireButton";
+import { isProCreator } from "@/lib/commerce/queries";
 import { PackCard } from "@/components/packs/PackCard";
 import { getPacksByCreator } from "@/lib/packs/queries";
 
@@ -59,6 +61,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
   const fromChallenges = entries.filter((e) => e.promotedProjectSlug).length;
   const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
   const showcase = showcaseCreator(profile.username);
+  const isPro = await isProCreator(profile.id);
   const banner = profile.bannerUrl ?? showcase?.bannerUrl ?? null;
 
   return (
@@ -86,6 +89,11 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
                 <h1 className="font-display flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
                   {profile.displayName}
                   {showcase?.verified && <VerifiedBadge className="h-5 w-5" />}
+                  {isPro && (
+                    <span className="rounded-full border border-ax-electric/60 bg-ax-electric/15 px-2 py-0.5 text-xs font-semibold text-ax-white" data-testid="pro-badge">
+                      PRO
+                    </span>
+                  )}
                 </h1>
                 <p className="text-sm text-ax-silver">@{profile.username}</p>
               </div>
@@ -94,7 +102,10 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
               <CopyLinkButton path={`/u/${profile.username}`} label="Share profile" />
               {!isOwner && showcase && <FollowButton />}
               {!isOwner && profile.openToWork && (
-                <ContactButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} className="!px-3.5" />
+                <>
+                  <HireButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} className="!rounded-full !px-3.5 !py-1.5" />
+                  <ContactButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} className="!px-3.5" />
+                </>
               )}
               {!isOwner && (
                 <ReportButton targetType="profile" targetId={profile.id} targetLabel={`${profile.displayName} (@${profile.username})`} />
