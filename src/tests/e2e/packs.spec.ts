@@ -12,9 +12,11 @@ async function publishQuick(page: Page, title: string) {
   await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
 }
 
+// Pages here load several optimized cover images; on a busy CI runner the "load"
+// event can lag far behind the content, so wait for the DOM and let assertions retry.
 test.describe("packs (Stage 3)", () => {
   test("browse, filter, and open a pack whose store link opens safely in a new tab", async ({ page }) => {
-    await page.goto("/packs");
+    await page.goto("/packs", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Packs", exact: true })).toBeVisible();
     await expect(page.getByTestId("pack-card").first()).toBeVisible();
 
@@ -23,7 +25,7 @@ test.describe("packs (Stage 3)", () => {
     await expect(page).toHaveURL(/engine=wwise/);
     await expect(page.getByTestId("packs-empty")).toBeVisible();
 
-    await page.goto("/packs/sci-fi-hud-starter");
+    await page.goto("/packs/sci-fi-hud-starter", { waitUntil: "domcontentloaded" });
     const get = page.getByTestId("get-pack");
     await expect(get).toHaveAttribute("href", /^https:\/\//);
     await expect(get).toHaveAttribute("target", "_blank");
