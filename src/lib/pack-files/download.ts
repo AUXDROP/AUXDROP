@@ -8,6 +8,8 @@ import type { LayoutPack } from "../packaging/layouts";
 import { PACK_FILE_COLUMNS, rowToPackFile, type PackFileRow } from "./rows";
 import { localPackFileBytes, localPackFiles } from "./local-backend";
 import { PACK_FILES_BUCKET } from "./service";
+import { storageEnv } from "../storage/config";
+import { objectStore } from "../storage/objects";
 
 export interface PackDownload {
   pack: Omit<LayoutPack, "order" | "siteUrl">;
@@ -72,7 +74,10 @@ export async function loadPackDownload(user: SessionUser, slug: string): Promise
   const deliverables: PackDeliverable[] = ((p.deliverables ?? []) as { id: string; target: string; engine_version: string; includes: string; tested_on: string }[])
     .filter((d) => (ENGINE_TARGETS as readonly string[]).includes(d.target))
     .map((d) => ({ id: d.id, target: d.target as EngineTarget, engineVersion: d.engine_version, includes: d.includes, testedOn: d.tested_on }));
-  const bucket = () => admin.storage.from(PACK_FILES_BUCKET);
+  const files = ((fileRows ?? []) as unknown as PackFileRow[]).map(rowToPackFile);
+  // Each file is read from the store its row names (Supabase or R2).
+  const env = storageEnv();
+  const storeFor = (path: string) => objectStore(files.find((f) => f.storagePath === path)?.storageBackend ?? "supabase", env);
   return {
     pack: {
       id: p.id as string,
@@ -83,17 +88,10 @@ export async function loadPackDownload(user: SessionUser, slug: string): Promise
       licenseNotes: (p.license_notes as string) ?? "",
       deliverables,
     },
-    files: ((fileRows ?? []) as unknown as PackFileRow[]).map(rowToPackFile),
+    files,
     order: order ? { licenseKey: order.license_key as string, buyerName: user.displayName, paidAt: (order.paid_at as string | null) ?? null } : null,
     allowed: isOwner || !!adminRow || (!!order && visible),
-    async read(path) {
-      const { data, error } = await bucket().download(path);
-      if (error || !data) throw new Error(`Download failed: ${error?.message}`);
-      return new Uint8Array(await data.arrayBuffer());
-    },
-    async signedUrl(path, downloadName) {
-      const { data } = await bucket().createSignedUrl(path, 300, { download: downloadName });
-      return data?.signedUrl ?? null;
-    },
+    read: (path) => storeFor(path).read(PACK_FILES_BUCKET, path),
+    signedUrl: (path, downloadName) => storeFor(path).signedUrl(PACK_FILES_BUCKET, path, 300, downloadName),
   };
 }

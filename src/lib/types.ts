@@ -119,6 +119,12 @@ export interface AudioSource {
   peaks?: number[] | null;
   /** Loop region in seconds from the WAV smpl chunk; absent = loop the whole file. */
   loop?: { start: number; end: number } | null;
+  /**
+   * Loudness-normalized audition streams from the FFmpeg worker, when processed.
+   * The single-track player prefers these; loops, stems, and the lab keep `url`
+   * (the original file, sample-accurate).
+   */
+  stream?: { mp3: string; opus: string | null } | null;
 }
 
 /**

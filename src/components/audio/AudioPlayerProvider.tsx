@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { currentSource, useAudioStore } from "./audio-store";
 import { NowPlayingBar } from "./NowPlayingBar";
 import { sendStat } from "@/lib/analytics/beacon";
+import { streamUrl } from "@/lib/audio/stream";
 
 /**
  * Owns the app's only <audio> element and keeps it in sync with the audio
@@ -16,7 +17,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const isPlaying = useAudioStore((s) => s.isPlaying);
   const resumeAt = useAudioStore((s) => s.resumeAt);
   const sync = useAudioStore((s) => s._sync);
-  const url = source?.url ?? null;
+  // Worker preview (normalized MP3/Opus) when processed, else the original file.
+  const url = streamUrl(source);
 
   // Load a new source (new track, or A/B switch).
   useEffect(() => {

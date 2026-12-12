@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { queueProjectProcessing } from "@/lib/processing/runtime";
 import { publishBackendForCurrentUser } from "@/lib/publish/backend-for-user";
 import { prepareUploads, publishProject, type Result, type UploadTarget } from "@/lib/publish/service";
 
@@ -25,6 +27,8 @@ export async function publishProjectAction(payload: unknown): Promise<Result<{ s
     if (!result.ok) return result;
     revalidatePath("/");
     revalidatePath(`/u/${ctx.user.username}`);
+    // FFmpeg previews (no-op unless PROCESSING_WORKER_URL is set); runs after the response.
+    after(() => queueProjectProcessing(result.slug));
     return { ok: true, slug: result.slug, username: ctx.user.username };
   } catch (e) {
     console.error("[publish] publishProject failed:", (e as Error).message);

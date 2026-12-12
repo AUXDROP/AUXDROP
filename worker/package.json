@@ -1,0 +1,12 @@
+{
+  "name": "auxdrop-ffmpeg-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stateless FFmpeg worker for AUXDROP: ffprobe validation, EBU R128 loudness, MP3/Opus previews, waveform peaks.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

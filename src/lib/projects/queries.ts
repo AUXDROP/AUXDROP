@@ -13,7 +13,7 @@ import { normalizeCategory } from "./categories";
 import type { ExploreParams } from "../validation/project";
 import { createSupabasePublicClient } from "../supabase/server";
 import { getBackendMode } from "../backend";
-import { publicStorageUrl } from "../storage-url";
+import { previewStreamUrls, publicStorageUrl } from "../storage-url";
 import { filterAndSortProjects } from "./explore";
 import { getLocalCreatorProfiles, getLocalProjectDetails, toExploreProject } from "./local-source";
 
@@ -232,6 +232,9 @@ interface ProjectRow {
     waveform_peaks?: number[] | null;
     loop_start_seconds?: number | null;
     loop_end_seconds?: number | null;
+    preview_mp3_path?: string | null;
+    preview_opus_path?: string | null;
+    preview_storage?: string | null;
   }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
@@ -260,6 +263,7 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
       durationSeconds: a.duration_seconds,
       peaks: a.waveform_peaks ?? null,
       loop: a.loop_start_seconds != null && a.loop_end_seconds != null ? { start: a.loop_start_seconds, end: a.loop_end_seconds } : null,
+      stream: previewStreamUrls(a.preview_storage, a.preview_mp3_path, a.preview_opus_path),
     })),
     credits: [...r.credits]
       .sort((a, b) => a.sort_order - b.sort_order)
