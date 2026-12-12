@@ -22,6 +22,13 @@ export function localPlan(userId: string): CreatorPlan & { stripeCustomerId: str
   };
 }
 
+/** Mirrors orders_one_paid_pack: one paid or disputed order per buyer + pack. */
+function holdsPack(buyerId: string, packId: string): boolean {
+  return [...localStore().orders.values()].some(
+    (x) => x.kind === "pack" && x.buyerId === buyerId && x.packId === packId && (x.status === "paid" || x.status === "disputed"),
+  );
+}
+
 export function createLocalCommerceStore(): CommerceStore {
   const s = localStore();
   return {
@@ -58,7 +65,7 @@ export function createLocalCommerceStore(): CommerceStore {
     },
     async createOrder(row) {
       if (row.platformFeeCents + row.creatorPayoutCents !== row.amountCents) throw new Error("orders_split_adds_up");
-      if (row.status === "paid" && row.kind === "pack" && row.packId && (await this.findPaidPackOrder(row.buyerId, row.packId))) {
+      if (row.status === "paid" && row.kind === "pack" && row.packId && holdsPack(row.buyerId, row.packId)) {
         throw new Error("orders_one_paid_pack");
       }
       const id = randomUUID();
@@ -91,7 +98,7 @@ export function createLocalCommerceStore(): CommerceStore {
     async markOrderPaid(orderId, pi) {
       const o = s.orders.get(orderId);
       if (!o || o.status !== "pending") return null;
-      if (o.kind === "pack" && o.buyerId && o.packId && (await this.findPaidPackOrder(o.buyerId, o.packId))) return "duplicate";
+      if (o.kind === "pack" && o.buyerId && o.packId && holdsPack(o.buyerId, o.packId)) return "duplicate";
       o.status = "paid";
       o.paidAt = new Date().toISOString();
       o.paymentIntentId = pi;
@@ -109,6 +116,52 @@ export function createLocalCommerceStore(): CommerceStore {
     },
     async expireOrderBySession(sessionId) {
       for (const o of s.orders.values()) if (o.checkoutSessionId === sessionId && o.status === "pending") o.status = "expired";
+    },
+    async findOrderByPaymentIntent(pi) {
+      const o = [...s.orders.values()].find((x) => x.paymentIntentId === pi);
+      return o
+        ? {
+            id: o.id,
+            kind: o.kind,
+            status: o.status,
+            creatorId: o.creatorId,
+            title: o.title,
+            amountCents: o.amountCents,
+            creatorPayoutCents: o.creatorPayoutCents,
+            disputeId: o.disputeId ?? null,
+            disputeOutcome: o.disputeOutcome ?? null,
+            transferReversedAt: o.transferReversedAt ?? null,
+          }
+        : null;
+    },
+    async openDispute(orderId, disputeId, stripeStatus) {
+      const o = s.orders.get(orderId);
+      if (!o || o.status !== "paid") return false;
+      if (o.disputeOutcome && o.disputeId === disputeId) return false;
+      const now = new Date().toISOString();
+      Object.assign(o, { status: "disputed", disputeId, disputeStatus: stripeStatus, disputeOutcome: null, disputedAt: now, disputeClosedAt: null });
+      return true;
+    },
+    async closeDispute(orderId, disputeId, stripeStatus, outcome) {
+      const o = s.orders.get(orderId);
+      if (!o) return false;
+      let recorded = false;
+      if (!o.disputeOutcome) {
+        Object.assign(o, { disputeId, disputeStatus: stripeStatus, disputeOutcome: outcome, disputeClosedAt: new Date().toISOString() });
+        recorded = true;
+      }
+      if (outcome === "lost" && (o.status === "paid" || o.status === "disputed")) o.status = "refunded";
+      else if (outcome !== "lost" && o.status === "disputed") o.status = "paid";
+      return recorded;
+    },
+    async markTransferReversed(orderId) {
+      const o = s.orders.get(orderId);
+      if (o && !o.transferReversedAt) o.transferReversedAt = new Date().toISOString();
+    },
+    async packDisputeBlock(buyerId, packId) {
+      const mine = [...s.orders.values()].filter((x) => x.kind === "pack" && x.buyerId === buyerId && x.packId === packId);
+      if (mine.some((x) => x.status === "disputed")) return "disputed";
+      return mine.some((x) => x.disputeOutcome === "lost") ? "lost" : null;
     },
     async getCommissionForPayment(id) {
       const c = s.commissions.get(id);

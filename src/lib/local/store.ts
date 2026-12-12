@@ -11,6 +11,7 @@ import type {
   CommissionStatus,
   OrderKind,
   OrderStatus,
+  DisputeOutcome,
   PaymentMode,
   PlanStatus,
   CreatorRole,
@@ -242,6 +243,13 @@ export interface LocalOrder {
   licenseKey: string;
   createdAt: string;
   paidAt: string | null;
+  /** Dispute (chargeback) fields, migration 20261215000000_order_disputes. */
+  disputeId?: string | null;
+  disputeStatus?: string | null;
+  disputeOutcome?: DisputeOutcome | null;
+  disputedAt?: string | null;
+  disputeClosedAt?: string | null;
+  transferReversedAt?: string | null;
 }
 
 /** Mirrors public.commissions (+ messages). */

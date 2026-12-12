@@ -172,6 +172,28 @@ describe.skipIf(!url)("stage 5: commerce, packaging, commissions schema", () => 
       });
     });
 
+    it("disputes (migration 20261215000000): disputed freezes access, blocks a second copy, outcome needs a dispute id", async () => {
+      await as(LENA, async () => {
+        await asServer();
+        const { rows } = await order({ status: "disputed", stripe_dispute_id: "dp_1", dispute_status: "needs_response", disputed_at: new Date() });
+        await rejects(() => order(), /orders_one_paid_pack/);
+        await rejects(() => order({ status: "chargeback" }), /orders_status_check/);
+        await rejects(() => order({ status: "pending", dispute_outcome: "won" }), /orders_dispute_outcome_needs_id/);
+        await rejects(() => order({ status: "pending", stripe_dispute_id: "dp_2", dispute_outcome: "maybe" }), /dispute_outcome_check/);
+        await switchTo(LENA);
+        expect((await db.query("select owns_pack_purchase($1) as o", [NS_PACK])).rows[0].o).toBe(false);
+        expect((await db.query("update orders set status = 'paid' where id = $1", [rows[0].id])).rowCount).toBe(0);
+        await asServer();
+        await db.query("update orders set status = 'paid', dispute_outcome = 'won', dispute_closed_at = now() where id = $1", [rows[0].id]);
+        await switchTo(LENA);
+        expect((await db.query("select owns_pack_purchase($1) as o", [NS_PACK])).rows[0].o).toBe(true);
+        await asServer();
+        await db.query("update orders set status = 'refunded', dispute_outcome = 'lost', transfer_reversed_at = now() where id = $1", [rows[0].id]);
+        await switchTo(LENA);
+        expect((await db.query("select owns_pack_purchase($1) as o", [NS_PACK])).rows[0].o).toBe(false);
+      });
+    });
+
     it("payout accounts and plans are private and server-written", async () => {
       await as(NIGHTSHIFT, async () => {
         await rejects(() => db.query("insert into payout_accounts (user_id, stripe_account_id, charges_enabled) values ($1, 'acct_x', true)", [NIGHTSHIFT]), /row-level security/);

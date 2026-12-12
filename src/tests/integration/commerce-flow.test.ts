@@ -20,7 +20,7 @@ import { buildLayout } from "@/lib/packaging/layouts";
 import { readStoredZip, zipStream } from "@/lib/packaging/zip";
 import { createLocalCommerceStore } from "@/lib/commerce/local-store";
 import { createDemoGateway } from "@/lib/commerce/gateway";
-import { connectPayouts, startCommissionCheckout, startPackCheckout } from "@/lib/commerce/service";
+import { connectPayouts, handleStripeEvent, startCommissionCheckout, startPackCheckout } from "@/lib/commerce/service";
 import { createLocalCommissionBackend } from "@/lib/commissions/local-backend";
 import { allowedActions, postCommissionMessage, requestCommission, takeCommissionAction, type CommissionNotifier } from "@/lib/commissions/service";
 import { deleteLocalAccount, exportLocalData } from "@/lib/account/local";
@@ -155,6 +155,41 @@ describe("buy and download", () => {
     // Refund closes downloads.
     order.status = "refunded";
     expect((await loadPackDownload(buyer, pack.slug))!.allowed).toBe(false);
+  });
+
+  it("a chargeback freezes the buyer's downloads; winning restores them, losing closes them for good", async () => {
+    const seller = signUp("seller9");
+    const buyer = signUp("buyer9");
+    const pack = await makePack(seller);
+    await upload(seller, pack.id, [{ name: "A.wav", bytes: makeWav({ frames: 480 }) }]);
+    await setPackPrice(createLocalPackFileBackend(seller.id), { packId: pack.id, priceCents: 1500 });
+    const store = createLocalCommerceStore();
+    const gw = createDemoGateway();
+    await connectPayouts(store, gw, seller, SITE);
+    await startPackCheckout(store, gw, buyer, pack.slug, SITE);
+    const order = [...localStore().orders.values()][0]!;
+    order.paymentIntentId = "pi_flow";
+    const dispute = (type: string, status: string) => ({
+      id: `evt_${randomUUID()}`,
+      type: `charge.dispute.${type}`,
+      data: { object: { id: "dp_flow", charge: "ch_flow", payment_intent: "pi_flow", status } },
+    });
+    const deps = { reverseTransfer: gw.reverseDisputedTransfer.bind(gw), notifier: null };
+
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    expect((await loadPackDownload(buyer, pack.slug))!.allowed).toBe(false);
+    expect((await loadPackDownload(seller, pack.slug))!.allowed).toBe(true);
+    await handleStripeEvent(store, dispute("closed", "won"), null, deps);
+    expect((await loadPackDownload(buyer, pack.slug))!.allowed).toBe(true);
+
+    // Same order, a later dispute the buyer wins at the bank (reset the recorded outcome).
+    order.disputeOutcome = null;
+    order.disputeId = null;
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    await handleStripeEvent(store, dispute("closed", "lost"), null, deps);
+    expect(order.status).toBe("refunded");
+    expect((await loadPackDownload(buyer, pack.slug))!.allowed).toBe(false);
+    expect(await startPackCheckout(store, gw, buyer, pack.slug, SITE)).toMatchObject({ ok: false });
   });
 
   it("a hidden pack can't be downloaded by buyers, only by its owner", async () => {

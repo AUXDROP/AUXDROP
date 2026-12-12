@@ -69,7 +69,11 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-status-warning">{o.status === "refunded" ? "Refunded: downloads are closed." : "Payment failed."}</p>
+                <p className="text-sm text-status-warning">{o.status === "refunded"
+                    ? "Refunded: downloads are closed."
+                    : o.status === "disputed"
+                      ? "Disputed with your bank: downloads are paused until the dispute is settled."
+                      : "Payment failed."}</p>
               )}
             </li>
           ))}
