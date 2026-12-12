@@ -122,6 +122,17 @@ export default async function StudiosPage() {
           </li>
         </ol>
       </section>
+
+      <section aria-labelledby="studio-plan-h" className="flex flex-col gap-2 rounded-xl border border-ax-border bg-ax-dark p-5" data-testid="studios-plan">
+        <h2 id="studio-plan-h" className="font-display text-xl font-semibold">Scouting a lot? AUXDROP Studio</h2>
+        <p className="max-w-3xl text-sm text-ax-silver">
+          Everything above comes with every account. AUXDROP Studio ($49 / month) adds a private shortlist with notes, saved creator and pack searches, more
+          inquiries and commission requests per day, and a Studio marker on your messages.
+        </p>
+        <Link href="/account/studio" className="self-start text-sm font-semibold text-ax-white underline" data-testid="studios-plan-link">
+          See AUXDROP Studio
+        </Link>
+      </section>
     </main>
   );
 }

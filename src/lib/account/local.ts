@@ -24,6 +24,15 @@ export function exportLocalData(userId: string) {
     commissions: [...s.commissions.values()].filter((c) => c.studioId === userId || c.creatorId === userId),
     plan: s.plans.get(userId) ?? null,
     payout_account: s.payouts.has(userId) ? { connected: true } : null,
+    // Mirrors export_my_studio_data() (merged by exportMyData in Supabase mode).
+    studio: {
+      plan: (() => {
+        const p = s.studioPlans.get(userId);
+        return p ? { plan: p.plan, status: p.status, current_period_end: p.currentPeriodEnd } : null;
+      })(),
+      shortlist: [...s.studioShortlist.values()].filter((r) => r.studioId === userId).map((r) => ({ creator_id: r.creatorId, note: r.note, created_at: r.createdAt })),
+      saved_searches: [...s.studioSavedSearches.values()].filter((r) => r.studioId === userId).map((r) => ({ name: r.name, scope: r.scope, query: r.query, created_at: r.createdAt })),
+    },
     challenge_submissions: [...s.submissions.values()].filter((x) => x.creatorId === userId),
     inquiries_sent: [...s.inquiries.values()].filter((i) => i.senderId === userId),
     inquiries_received: [...s.inquiries.values()].filter((i) => i.recipientId === userId),
@@ -59,6 +68,10 @@ export function deleteLocalAccount(userId: string): boolean {
   for (const [id, c] of s.commissions) if (c.studioId === userId || c.creatorId === userId) s.commissions.delete(id);
   s.payouts.delete(userId);
   s.plans.delete(userId);
+  // studio_plans / studio_shortlist / studio_saved_searches cascade from profiles (both sides of a shortlist).
+  s.studioPlans.delete(userId);
+  for (const [k, r] of s.studioShortlist) if (r.studioId === userId || r.creatorId === userId) s.studioShortlist.delete(k);
+  for (const [k, r] of s.studioSavedSearches) if (r.studioId === userId) s.studioSavedSearches.delete(k);
   // creator_stats_daily cascades from profiles.
   for (const [k, r] of s.stats) if (r.creatorId === userId) s.stats.delete(k);
   for (const [id, i] of s.inquiries) if (i.senderId === userId || i.recipientId === userId) s.inquiries.delete(id);

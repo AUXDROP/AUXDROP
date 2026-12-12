@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { limiter } from "../rate-limit";
+import { inquiryDailyLimit } from "../studio/plan";
 import { INQUIRY_KINDS, type Inquiry, type InquiryEmailStatus, type InquiryKind } from "../types";
 import { friendlyInquiryError, type InquiryBackend } from "./service";
 
@@ -48,9 +49,13 @@ export function rowToInquiry(r: Row, showReplyEmail: boolean): Inquiry {
 
 /** Supabase InquiryBackend: runs as the signed-in user (RLS + check_inquiry() apply). */
 export function createSupabaseInquiryBackend(client: SupabaseClient, userId: string): InquiryBackend {
+  let studio: Promise<boolean> | null = null;
+  const isStudio = () =>
+    (studio ??= Promise.resolve(client.rpc("is_studio", { p_user_id: userId })).then((r) => r.data === true, () => false));
   return {
     userId,
-    checkRateLimit: () => limiter("inquiry").check(`inquiry:${userId}`).allowed,
+    checkRateLimit: async () => limiter((await isStudio()) ? "inquiryStudio" : "inquiry").check(`inquiry:${userId}`).allowed,
+    dailyLimit: async () => inquiryDailyLimit(await isStudio()),
     async findRecipient(username) {
       const { data } = await client.from("profiles").select("id, username, display_name, open_to_work").eq("username", username).maybeSingle();
       return data

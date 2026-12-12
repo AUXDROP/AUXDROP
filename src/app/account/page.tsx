@@ -53,7 +53,7 @@ export default async function AccountPage() {
 
       <section className={card} aria-labelledby="selling-h">
         <h2 id="selling-h" className="font-display text-lg font-semibold">Selling, buying &amp; Scout Desk</h2>
-        <p className="text-sm text-ax-silver">Payouts and sales, packs you bought, custom commissions, and Creator Pro.</p>
+        <p className="text-sm text-ax-silver">Payouts and sales, packs you bought, custom commissions, Creator Pro, and AUXDROP Studio for hiring.</p>
         <div className="flex flex-wrap gap-2">
           {([
             ["/account/selling", "Selling & payouts", "selling-link"],
@@ -61,6 +61,7 @@ export default async function AccountPage() {
             ["/account/commissions", "Scout Desk", "commissions-link"],
             ["/account/plan", "Creator Pro", "plan-link"],
             ["/account/analytics", "Analytics", "analytics-link"],
+            ["/account/studio", "AUXDROP Studio", "studio-link"],
           ] as const).map(([href, label, id]) => (
             <Link key={href} href={href} data-testid={id} className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
               {label}

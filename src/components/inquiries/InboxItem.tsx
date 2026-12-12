@@ -5,11 +5,12 @@ import Link from "next/link";
 import clsx from "clsx";
 import { blockSenderAction, deleteInquiryAction, markInquiryReadAction, unblockSenderAction } from "@/app/inquiry-actions";
 import { INQUIRY_KIND_LABELS, type Inquiry } from "@/lib/types";
+import { StudioMarker } from "@/components/studio/StudioMarker";
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 /** A received inquiry: reply by email, mark read, delete, or block the sender. */
-export function ReceivedInquiry({ inquiry }: { inquiry: Inquiry }) {
+export function ReceivedInquiry({ inquiry, fromStudio = false }: { inquiry: Inquiry; fromStudio?: boolean }) {
   const [open, setOpen] = useState(!inquiry.readAt);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,8 @@ export function ReceivedInquiry({ inquiry }: { inquiry: Inquiry }) {
             <span className="line-clamp-1 font-semibold">{inquiry.subject}</span>
           </span>
           <span className="text-xs text-ax-silver">
-            {inquiry.sender.displayName} {inquiry.sender.username && <>(@{inquiry.sender.username})</>} · {INQUIRY_KIND_LABELS[inquiry.kind]}
+            {inquiry.sender.displayName} {inquiry.sender.username && <>(@{inquiry.sender.username})</>}
+            {fromStudio && <StudioMarker className="mx-1 !px-1.5 !py-0 align-middle" />} · {INQUIRY_KIND_LABELS[inquiry.kind]}
             {inquiry.pack && <> · {inquiry.pack.title}</>}
           </span>
         </span>

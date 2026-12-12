@@ -6,6 +6,7 @@ import { authUrl } from "@/lib/auth/redirect";
 import { inquiryBackendForCurrentUser } from "@/lib/inquiries/backend-for-user";
 import { ReceivedInquiry, UnblockButton } from "@/components/inquiries/InboxItem";
 import { INQUIRY_KIND_LABELS } from "@/lib/types";
+import { getStudioMemberIds } from "@/lib/studio/context";
 
 export const metadata: Metadata = { title: "Inquiries", robots: { index: false } };
 
@@ -28,6 +29,7 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Se
     ? await Promise.all([ctx.backend.listReceived(), ctx.backend.listSent(), ctx.backend.listBlocked()]).catch(() => [[], [], []] as const)
     : [[], [], []];
   const unread = received.filter((i) => !i.readAt).length;
+  const studioSenders = await getStudioMemberIds(received.map((i) => i.sender.id));
   const tabClass = (on: boolean) =>
     `rounded-full border px-3.5 py-1.5 text-sm font-semibold ${on ? "border-ax-white bg-ax-white text-ax-black" : "border-ax-border text-ax-silver hover:text-ax-white"}`;
 
@@ -59,7 +61,7 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Se
       {tab === "received" ? (
         received.length > 0 ? (
           <ul className="flex flex-col gap-3">
-            {received.map((i) => <ReceivedInquiry key={i.id} inquiry={i} />)}
+            {received.map((i) => <ReceivedInquiry key={i.id} inquiry={i} fromStudio={studioSenders.has(i.sender.id)} />)}
           </ul>
         ) : (
           <div className="rounded-xl border border-dashed border-ax-border px-6 py-12 text-center" data-testid="inquiries-empty">

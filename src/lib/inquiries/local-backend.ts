@@ -6,6 +6,8 @@ import { getLocalCreatorProfiles } from "../projects/local-source";
 import { getLocalPackDetails } from "../packs/local-source";
 import type { Inquiry } from "../types";
 import type { InquiryBackend } from "./service";
+import { isLocalStudio } from "../studio/local-backend";
+import { inquiryDailyLimit } from "../studio/plan";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -46,7 +48,8 @@ export function createLocalInquiryBackend(userId: string): InquiryBackend {
 
   return {
     userId,
-    checkRateLimit: () => limiter("inquiry").check(`inquiry:${userId}`).allowed,
+    checkRateLimit: () => limiter(isLocalStudio(userId) ? "inquiryStudio" : "inquiry").check(`inquiry:${userId}`).allowed,
+    dailyLimit: async () => inquiryDailyLimit(isLocalStudio(userId)),
     async findRecipient(username) {
       const p = getLocalCreatorProfiles(true).find((c) => c.username === username);
       return p ? { id: p.id, username: p.username, displayName: p.displayName, openToWork: p.openToWork } : null;
@@ -67,7 +70,8 @@ export function createLocalInquiryBackend(userId: string): InquiryBackend {
       }
       const since = Date.now() - DAY;
       const mine = [...s.inquiries.values()].filter((i) => i.senderId === userId && Date.parse(i.createdAt) > since);
-      if (mine.length >= 10) return { ok: false, error: "You've sent 10 inquiries today. Try again tomorrow." };
+      const limit = inquiryDailyLimit(isLocalStudio(userId));
+      if (mine.length >= limit) return { ok: false, error: `You've sent ${limit} inquiries today. Try again tomorrow.` };
       if (mine.filter((i) => i.recipientId === row.recipient_id).length >= 2) {
         return { ok: false, error: "You've already contacted this creator twice today. Wait for their reply." };
       }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { StudioMarker } from "@/components/studio/StudioMarker";
+import { getStudioMemberIds } from "@/lib/studio/context";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -17,6 +19,7 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
   const all = ctx.ok ? await ctx.backend.list() : [];
   const hiring = tab === "hiring";
   const shown = all.filter((c) => (hiring ? c.studio.id === user.id : c.creator.id === user.id));
+  const studioIds = hiring ? new Set<string>() : await getStudioMemberIds(shown.map((c) => c.studio.id));
   const tabClass = (on: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold ${on ? "bg-ax-white text-ax-black" : "border border-ax-border text-ax-silver hover:border-ax-silver"}`;
 
   return (
@@ -39,14 +42,14 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
         </p>
       ) : (
         <ul className="flex flex-col gap-3" data-testid="commission-list">
-          {shown.map((c) => <Row key={c.id} c={c} hiring={hiring} />)}
+          {shown.map((c) => <Row key={c.id} c={c} hiring={hiring} fromStudio={studioIds.has(c.studio.id)} />)}
         </ul>
       )}
     </main>
   );
 }
 
-function Row({ c, hiring }: { c: Commission; hiring: boolean }) {
+function Row({ c, hiring, fromStudio = false }: { c: Commission; hiring: boolean; fromStudio?: boolean }) {
   const other = hiring ? c.creator : c.studio;
   return (
     <li>
@@ -56,7 +59,8 @@ function Row({ c, hiring }: { c: Commission; hiring: boolean }) {
           <span className="rounded-full border border-ax-border px-2 py-0.5 text-xs" data-testid="commission-status">{COMMISSION_STATUS_LABELS[c.status]}</span>
         </span>
         <span className="tabular text-xs text-ax-muted">
-          {hiring ? "with" : "from"} {other.displayName} · updated {c.updatedAt.slice(0, 10)}
+          {hiring ? "with" : "from"} {other.displayName}
+          {fromStudio && <StudioMarker className="mx-1 !px-1.5 !py-0 align-middle" />} · updated {c.updatedAt.slice(0, 10)}
           {c.quoteCents !== null ? ` · quote ${formatUsd(c.quoteCents)}` : ""}
         </span>
       </Link>
