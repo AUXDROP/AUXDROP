@@ -11,6 +11,8 @@ import { allowedActions } from "@/lib/commissions/service";
 import { safeStoreUrl } from "@/lib/validation/pack";
 import { COMMISSION_STATUS_LABELS } from "@/lib/types";
 import { CommissionActions } from "@/components/commissions/CommissionActions";
+import { StudioMarker } from "@/components/studio/StudioMarker";
+import { isStudioMember } from "@/lib/studio/context";
 
 export const metadata: Metadata = { title: "Commission", robots: { index: false } };
 
@@ -26,6 +28,7 @@ export default async function CommissionPage({ params, searchParams }: { params:
   const c = ctx.ok ? await ctx.backend.get(id) : null;
   if (!c) notFound();
   const isStudio = c.studio.id === user.id;
+  const studioMember = await isStudioMember(c.studio.id);
   const actions = allowedActions(c, user.id);
   const payout = isStudio ? null : await getPayoutStatus(user.id);
   const payOnAuxdrop = isStudio && c.status === "quoted" && c.paymentMode === "auxdrop" && (c.quoteCents ?? 0) > 0;
@@ -49,7 +52,8 @@ export default async function CommissionPage({ params, searchParams }: { params:
           <span className="rounded-full border border-ax-border px-2.5 py-0.5 text-xs font-semibold" data-testid="status">{COMMISSION_STATUS_LABELS[c.status]}</span>
         </div>
         <p className="text-sm text-ax-silver">
-          <Link href={`/u/${c.studio.username}`} className="hover:underline">{c.studio.displayName}</Link> hiring{" "}
+          <Link href={`/u/${c.studio.username}`} className="hover:underline">{c.studio.displayName}</Link>
+          {studioMember && <StudioMarker className="mx-1 !px-1.5 !py-0 align-middle" />} hiring{" "}
           <Link href={`/u/${c.creator.username}`} className="hover:underline">{c.creator.displayName}</Link>
           {c.sourcePack && <> · about <Link href={`/packs/${c.sourcePack.slug}`} className="hover:underline">{c.sourcePack.title}</Link></>}
         </p>

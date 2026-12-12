@@ -9,6 +9,8 @@ import { Avatar } from "@/components/profile/Avatar";
 import { FollowButton } from "@/components/showcase/FollowButton";
 import { VerifiedBadge } from "@/components/showcase/Showcase";
 import { showcaseCreator } from "@/lib/seed/showcase";
+import { SaveSearchSlot } from "@/components/studio/SaveSearchSlot";
+import { creatorFilterQuery } from "@/lib/studio/saved-search";
 
 export const metadata: Metadata = pageMetadata({
   title: "Find game sound designers, composers, and audio implementers",
@@ -116,6 +118,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Sea
           />
           <button type="submit" className="rounded-full border border-ax-border px-4 text-sm font-semibold hover:border-ax-silver">Filter</button>
         </form>
+        <SaveSearchSlot scope="creators" query={creatorFilterQuery(params)} />
       </div>
 
       {filtered && (

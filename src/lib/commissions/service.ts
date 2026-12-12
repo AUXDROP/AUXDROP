@@ -29,7 +29,9 @@ export interface CommissionRow {
 
 export interface CommissionBackend {
   userId: string;
-  checkRateLimit(): boolean;
+  /** 5 requests/day, 15 for AUXDROP Studio (check_commission() repeats it). */
+  checkRateLimit(): boolean | Promise<boolean>;
+  dailyLimit?(): Promise<number>;
   checkMessageRateLimit(): boolean;
   findCreator(username: string): Promise<{ id: string; username: string; displayName: string; openToWork: boolean } | null>;
   findPack(slug: string): Promise<{ id: string; creatorId: string; slug: string; title: string } | null>;
@@ -178,7 +180,10 @@ export async function requestCommission(
     pack = p;
   }
   if (!creator.openToWork && !pack) return { ok: false, error: `${creator.displayName} isn't taking commissions right now.` };
-  if (!backend.checkRateLimit()) return { ok: false, error: "You've sent 5 commission requests today. Try again tomorrow." };
+  if (!(await backend.checkRateLimit())) {
+    const limit = (await backend.dailyLimit?.()) ?? 5;
+    return { ok: false, error: `You've sent ${limit} commission requests today. Try again tomorrow.` };
+  }
 
   const res = await backend.insert({
     creator_id: creator.id,

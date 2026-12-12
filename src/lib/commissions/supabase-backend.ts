@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { limiter } from "../rate-limit";
+import { commissionDailyLimit } from "../studio/plan";
 import { COMMISSION_STATUSES, type Commission, type CommissionStatus, type PaymentMode } from "../types";
 import { friendlyCommissionError, type CommissionBackend } from "./service";
 
@@ -74,9 +75,13 @@ export function rowToCommission(r: Row): Commission {
 
 /** Supabase CommissionBackend: runs as the signed-in user (RLS, check_commission(), commission_action()). */
 export function createSupabaseCommissionBackend(client: SupabaseClient, userId: string): CommissionBackend {
+  let studio: Promise<boolean> | null = null;
+  const isStudio = () =>
+    (studio ??= Promise.resolve(client.rpc("is_studio", { p_user_id: userId })).then((r) => r.data === true, () => false));
   return {
     userId,
-    checkRateLimit: () => limiter("commission").check(`commission:${userId}`).allowed,
+    checkRateLimit: async () => limiter((await isStudio()) ? "commissionStudio" : "commission").check(`commission:${userId}`).allowed,
+    dailyLimit: async () => commissionDailyLimit(await isStudio()),
     checkMessageRateLimit: () => limiter("commissionMessage").check(`commissionMessage:${userId}`).allowed,
     async findCreator(username) {
       const { data } = await client.from("profiles").select("id, username, display_name, open_to_work").eq("username", username).maybeSingle();

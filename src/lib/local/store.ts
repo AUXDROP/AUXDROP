@@ -312,6 +312,10 @@ export interface LocalStore {
   commissions: Map<string, LocalCommission>;
   /** Mirrors public.creator_stats_daily, keyed `${subjectId}|${day}|${metric}`. No viewer identity. */
   stats: Map<string, LocalStatRow>;
+  /** AUXDROP Studio (migration 20261219400000): plans, shortlist keyed `${studioId}:${creatorId}`, saved searches. */
+  studioPlans: Map<string, { plan: "free" | "studio"; status: PlanStatus; stripeCustomerId: string | null; stripeSubscriptionId: string | null; currentPeriodEnd: string | null }>;
+  studioShortlist: Map<string, { studioId: string; creatorId: string; note: string; createdAt: string }>;
+  studioSavedSearches: Map<string, { id: string; studioId: string; name: string; scope: "creators" | "packs"; query: string; createdAt: string }>;
 }
 
 /** Mirrors a public.creator_stats_daily row (migration 20261216000000). */
@@ -354,6 +358,9 @@ export function localStore(): LocalStore {
       plans: new Map(),
       commissions: new Map(),
       stats: new Map(),
+      studioPlans: new Map(),
+      studioShortlist: new Map(),
+      studioSavedSearches: new Map(),
     };
   }
   // A dev server that started before Slice 4 keeps its old store across hot reloads.
@@ -372,6 +379,9 @@ export function localStore(): LocalStore {
   st.plans ??= new Map();
   st.commissions ??= new Map();
   st.stats ??= new Map();
+  st.studioPlans ??= new Map();
+  st.studioShortlist ??= new Map();
+  st.studioSavedSearches ??= new Map();
   return st;
 }
 
@@ -398,6 +408,9 @@ export function resetLocalStore(): void {
   s.plans.clear();
   s.commissions.clear();
   s.stats.clear();
+  s.studioPlans.clear();
+  s.studioShortlist.clear();
+  s.studioSavedSearches.clear();
 }
 
 export const hiddenKey = (targetType: string, id: string) => `${targetType}:${id}`;

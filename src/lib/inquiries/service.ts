@@ -29,8 +29,10 @@ export interface InquiryRowPayload {
 
 export interface InquiryBackend {
   userId: string;
-  /** App-level limiter (10/day, like the DB trigger). */
-  checkRateLimit(): boolean;
+  /** App-level limiter (10/day, 30 for AUXDROP Studio, like the DB trigger). */
+  checkRateLimit(): boolean | Promise<boolean>;
+  /** The sender's daily inquiry limit (10, or 30 on AUXDROP Studio). */
+  dailyLimit?(): Promise<number>;
   findRecipient(username: string): Promise<InquiryRecipient | null>;
   findPack(slug: string): Promise<{ id: string; creatorId: string; slug: string; title: string } | null>;
   insertInquiry(row: InquiryRowPayload): Promise<Result<{ id: string; replyEmail: string }>>;
@@ -80,7 +82,10 @@ export async function sendInquiry(
   if (!recipient.openToWork && !pack) {
     return { ok: false, error: `${recipient.displayName} isn't taking inquiries right now.` };
   }
-  if (!backend.checkRateLimit()) return { ok: false, error: "You've sent 10 inquiries today. Try again tomorrow." };
+  if (!(await backend.checkRateLimit())) {
+    const limit = (await backend.dailyLimit?.()) ?? 10;
+    return { ok: false, error: `You've sent ${limit} inquiries today. Try again tomorrow.` };
+  }
 
   const row: InquiryRowPayload = {
     recipient_id: recipient.id,
@@ -114,7 +119,7 @@ export async function sendInquiry(
 export function friendlyInquiryError(message: string | undefined): string {
   const m = message ?? "";
   if (/same creator/i.test(m)) return "You've already contacted this creator twice today. Wait for their reply.";
-  if (/Rate limit/i.test(m)) return "You've sent 10 inquiries today. Try again tomorrow.";
+  if (/Rate limit/i.test(m)) return `You've sent ${/at most (\d+) inquiries/.exec(m)?.[1] ?? "10"} inquiries today. Try again tomorrow.`;
   if (/not taking inquiries/i.test(m)) return "This creator isn't taking inquiries right now.";
   if (/not found/i.test(m)) return "Creator not found.";
   if (/not_to_self/i.test(m)) return "You can't send an inquiry to yourself.";

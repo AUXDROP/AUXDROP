@@ -19,6 +19,9 @@ export const RATE_LIMITS = {
   auth: { limit: 10, windowMs: 10 * 60 * 1000 },
   pack: { limit: 10, windowMs: 60 * 60 * 1000 },
   inquiry: { limit: 10, windowMs: 24 * 60 * 60 * 1000 },
+  // AUXDROP Studio members (src/lib/studio/plan.ts; the DB triggers repeat these).
+  inquiryStudio: { limit: 30, windowMs: 24 * 60 * 60 * 1000 },
+  commissionStudio: { limit: 15, windowMs: 24 * 60 * 60 * 1000 },
   // Stage 5
   packFiles: { limit: 30, windowMs: 60 * 60 * 1000 },
   checkout: { limit: 20, windowMs: 60 * 60 * 1000 },

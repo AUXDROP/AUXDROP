@@ -23,6 +23,9 @@ import { FollowButton } from "@/components/showcase/FollowButton";
 import { ContactButton } from "@/components/inquiries/ContactButton";
 import { HireButton } from "@/components/commissions/HireButton";
 import { isProCreator } from "@/lib/commerce/queries";
+import { getStudioMemberIds, studioBackendForCurrentUser } from "@/lib/studio/context";
+import { StudioMarker } from "@/components/studio/StudioMarker";
+import { ShortlistButton } from "@/components/studio/ShortlistButton";
 import { PackCard } from "@/components/packs/PackCard";
 import { getPacksByCreator } from "@/lib/packs/queries";
 
@@ -62,6 +65,14 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
   const panel = "rounded-xl border border-ax-border bg-ax-surface p-5";
   const showcase = showcaseCreator(profile.username);
   const isPro = await isProCreator(profile.id);
+  // AUXDROP Studio: public marker for the profile, Shortlist button for a Studio viewer.
+  const studioIds = await getStudioMemberIds(viewer && viewer.id !== profile.id ? [profile.id, viewer.id] : [profile.id]);
+  const viewerIsStudio = !!viewer && viewer.id !== profile.id && studioIds.has(viewer.id);
+  let shortlisted = false;
+  if (viewerIsStudio) {
+    const ctx = await studioBackendForCurrentUser();
+    shortlisted = ctx.ok ? await ctx.backend.isShortlisted(profile.id).catch(() => false) : false;
+  }
   const banner = profile.bannerUrl ?? showcase?.bannerUrl ?? null;
 
   return (
@@ -94,6 +105,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
                       PRO
                     </span>
                   )}
+                  {studioIds.has(profile.id) && <StudioMarker />}
                 </h1>
                 <p className="text-sm text-ax-silver">@{profile.username}</p>
               </div>
@@ -101,6 +113,7 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
             <div className="flex flex-wrap items-center gap-2">
               <CopyLinkButton path={`/u/${profile.username}`} label="Share profile" />
               {!isOwner && showcase && <FollowButton />}
+              {viewerIsStudio && <ShortlistButton username={profile.username} initial={shortlisted} />}
               {!isOwner && profile.openToWork && (
                 <>
                   <HireButton username={profile.username} displayName={profile.displayName} signedIn={!!viewer} className="!rounded-full !px-3.5 !py-1.5" />

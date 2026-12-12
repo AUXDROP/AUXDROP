@@ -7,6 +7,7 @@ import { packFilterQuery, parsePackFilters, type PackFilters } from "@/lib/packs
 import { CATEGORY_LABELS, ENGINE_LABELS, ENGINE_TARGETS, PACK_FILE_FORMATS, PROJECT_CATEGORIES } from "@/lib/types";
 import { PackCard } from "@/components/packs/PackCard";
 import { getCurrentUser } from "@/lib/auth/session";
+import { SaveSearchSlot } from "@/components/studio/SaveSearchSlot";
 import { authUrl } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = pageMetadata({
@@ -73,6 +74,7 @@ export default async function PacksPage({ searchParams }: { searchParams: Search
           </form>
         </div>
       </header>
+      <SaveSearchSlot scope="packs" query={packFilterQuery(f)} />
 
       <nav aria-label="Pack category" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <Chip href={href({ category: null })} active={!f.category}>All</Chip>
