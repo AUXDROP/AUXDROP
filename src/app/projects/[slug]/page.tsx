@@ -12,6 +12,9 @@ import { AiBadge } from "@/components/projects/AiBadge";
 import { ProjectCard, skipOptimizer, toPlayableTrack } from "@/components/projects/ProjectCard";
 import { ProjectPlayer } from "@/components/projects/ProjectPlayer";
 import { StemMixer } from "@/components/projects/StemMixer";
+import { PreviewLab } from "@/components/projects/PreviewLab";
+import { orderedSources } from "@/lib/projects/explore";
+import type { ProjectCategory } from "@/lib/types";
 import { ReportButton } from "@/components/moderation/ReportButton";
 import { Avatar } from "@/components/profile/Avatar";
 import { formatDuration } from "@/lib/validation/audio";
@@ -24,6 +27,8 @@ import { ContactButton } from "@/components/inquiries/ContactButton";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPacksWithProject } from "@/lib/packs/queries";
 import { PackCard } from "@/components/packs/PackCard";
+
+const BED_LIKE: ProjectCategory[] = ["ambience", "game_music", "adaptive_music"];
 
 type Params = Promise<{ slug: string }>;
 
@@ -55,8 +60,25 @@ export default async function ProjectPage({ params }: { params: Params }) {
     getPacksWithProject(project.id),
   ]);
   const more = (portfolio?.projects ?? []).filter((p) => p.id !== project.id).slice(0, 4);
-  const track = toPlayableTrack(project);
   const creator = portfolio?.profile;
+  const track = toPlayableTrack(project, {
+    peaks: true,
+    hire: creator?.openToWork
+      ? {
+          username: project.creator.username,
+          displayName: project.creator.displayName,
+          signedIn: !!viewer,
+          isSelf: viewer?.id === project.creator.id,
+          projectTitle: project.title,
+          projectSlug: project.slug,
+        }
+      : undefined,
+  });
+  // The creator's own ambience projects can sit under this preview as a background bed.
+  const labBeds = (portfolio?.projects ?? [])
+    .filter((p) => p.id !== project.id && p.category === "ambience" && p.audio[0])
+    .slice(0, 4)
+    .map((p) => ({ id: p.id, label: `${p.title} (by ${p.creator.displayName})`, url: orderedSources(p.audio)[0]!.url }));
   const projectCount = portfolio?.projects.length ?? 0;
   const primary = track.sources[0];
   const stats = showcaseProjectStats(project.id);
@@ -110,6 +132,16 @@ export default async function ProjectPage({ params }: { params: Params }) {
           </div>
 
           <ProjectPlayer track={track} />
+
+          {primary && (
+            <PreviewLab
+              projectId={project.id}
+              statsProjectId={project.id}
+              source={primary}
+              defaultLoop={g.loopable ?? BED_LIKE.includes(project.category)}
+              beds={labBeds}
+            />
+          )}
 
           {project.stems.length >= 2 && (
             <StemMixer

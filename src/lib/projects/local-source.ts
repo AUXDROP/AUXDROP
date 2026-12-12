@@ -61,6 +61,8 @@ function localProjectToDetail(p: LocalProject, creators: Map<string, CreatorProf
       url: publicStorageUrl(a.bucket ?? "project-audio", a.storagePath),
       mimeType: a.mimeType,
       durationSeconds: a.durationSeconds,
+      peaks: a.peaks ?? null,
+      loop: a.loop ?? null,
     })),
     credits: p.credits,
     productionNotes: p.productionNotes,

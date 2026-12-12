@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ExploreProject, PlayableTrack } from "@/lib/types";
+import type { ExploreProject, HireContext, PlayableTrack } from "@/lib/types";
 import { CATEGORY_LABELS, ROLE_LABELS } from "@/lib/types";
 import { formatDuration } from "@/lib/validation/audio";
 import { hasComparison, orderedSources } from "@/lib/projects/explore";
@@ -15,14 +15,19 @@ import { ProMarker } from "@/components/creators/ProMarker";
 import { skipOptimizer } from "@/lib/image";
 export { skipOptimizer };
 
-export function toPlayableTrack(p: ExploreProject): PlayableTrack {
+/**
+ * The player's view of a project. Waveform peaks are dropped unless asked for
+ * (cards never draw them, and 800 numbers per source would bloat grid pages).
+ */
+export function toPlayableTrack(p: ExploreProject, opts: { peaks?: boolean; hire?: HireContext } = {}): PlayableTrack {
   return {
     id: p.id,
     title: p.title,
     creatorName: p.creator.displayName,
     coverImageUrl: p.coverImageUrl,
-    sources: orderedSources(p.audio),
+    sources: orderedSources(p.audio).map((s) => (opts.peaks ? s : { ...s, peaks: null })),
     statsProjectId: p.id,
+    ...(opts.hire ? { hire: opts.hire } : {}),
   };
 }
 

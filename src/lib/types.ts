@@ -115,6 +115,10 @@ export interface AudioSource {
   url: string;
   mimeType: string;
   durationSeconds: number;
+  /** Waveform peaks (0..100) computed at publish time; absent on older uploads. */
+  peaks?: number[] | null;
+  /** Loop region in seconds from the WAV smpl chunk; absent = loop the whole file. */
+  loop?: { start: number; end: number } | null;
 }
 
 /**
@@ -173,6 +177,20 @@ export interface PlayableTrack {
   sources: AudioSource[];
   /** Project id for anonymous play counts (Creator Pro analytics); unset for challenge entries. */
   statsProjectId?: string;
+  /** Set where the creator is open to work: the player bar shows the "Hire" drawer. */
+  hire?: HireContext;
+}
+
+/** What the player's hire drawer needs to open a pre-filled Scout Desk request. */
+export interface HireContext {
+  username: string;
+  displayName: string;
+  signedIn: boolean;
+  isSelf: boolean;
+  projectTitle?: string | null;
+  projectSlug?: string | null;
+  packSlug?: string | null;
+  packTitle?: string | null;
 }
 
 export interface ExternalLink {

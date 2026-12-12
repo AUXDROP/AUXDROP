@@ -57,10 +57,12 @@ export interface LocalAudio {
   mimeType: string;
   fileSizeBytes: number;
   durationSeconds: number;
+  peaks?: number[] | null;
+  loop?: { start: number; end: number } | null;
 }
 
 /** A mixer stem (audio_media variant 'stem'). */
-export interface LocalStem extends Omit<LocalAudio, "variant" | "bucket"> {
+export interface LocalStem extends Omit<LocalAudio, "variant" | "bucket" | "peaks" | "loop"> {
   sortOrder: number;
   defaultGain: number | null;
 }

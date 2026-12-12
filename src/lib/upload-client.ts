@@ -2,6 +2,7 @@
 
 import type { UploadTarget } from "./publish/service";
 import { createSupabaseBrowserClient } from "./supabase/client";
+import { computePeaks, isValidPeaks } from "./audio/peaks";
 
 /** Reads duration from file metadata without playing it (a detached element, so the app still renders one <audio>). */
 export function measureDuration(file: File): Promise<number> {
@@ -37,4 +38,35 @@ export async function uploadToTarget(target: UploadTarget, file: File, contentTy
     return;
   }
   throw new Error("No upload target");
+}
+
+/**
+ * Waveform peaks for a file the creator is publishing, so viewers never have
+ * to decode audio just to see its shape. Decodes into an OfflineAudioContext
+ * at a low sample rate (no audio device, and about 40 MB for a 10-minute
+ * stereo file); returns null when the browser can't decode it in time.
+ */
+export async function measurePeaks(file: File, timeoutMs = 20_000): Promise<number[] | null> {
+  const Offline =
+    typeof window === "undefined"
+      ? undefined
+      : (window.OfflineAudioContext ??
+        (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext);
+  if (!Offline) return null;
+  const work = (async () => {
+    const bytes = await file.arrayBuffer();
+    let ctx: OfflineAudioContext;
+    try {
+      ctx = new Offline(1, 1, 8000);
+    } catch {
+      if (file.size > 8 * 1024 * 1024) return null; // Safari without low rates: skip big files
+      ctx = new Offline(1, 1, 44100);
+    }
+    const buf = await ctx.decodeAudioData(bytes);
+    const channels = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
+    const peaks = computePeaks(channels);
+    return isValidPeaks(peaks) ? peaks : null;
+  })();
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  return Promise.race([work.catch(() => null), timeout]);
 }

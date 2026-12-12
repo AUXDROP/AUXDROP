@@ -7,6 +7,7 @@ import { localStore, localBytesUsed, LOCAL_STORAGE_BUDGET_BYTES, objectKey } fro
 import { SEED_CREATORS, SEED_PROJECTS } from "../seed/data";
 import { limiter } from "../rate-limit";
 import { bufferReader } from "../validation/audio-metadata";
+import { isValidPeaks } from "../audio/peaks";
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES } from "../validation/audio";
 import { ARTWORK_BUCKET, type PublishBackend } from "./service";
 import { localChallengeRows } from "../challenges/local-source";
@@ -121,6 +122,17 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
           return { ok: false, error: "Some project details are out of range. Check the form and try again." };
         }
       }
+      // Migration 11 CHECKs: valid waveform peaks, loop points inside the file.
+      for (const a of row.audio) {
+        if (a.waveform_peaks != null && !isValidPeaks(a.waveform_peaks)) {
+          return { ok: false, error: "Some project details are out of range. Check the form and try again." };
+        }
+        const ls = a.loop_start_seconds ?? null;
+        const le = a.loop_end_seconds ?? null;
+        if ((ls === null) !== (le === null) || (ls !== null && le !== null && (ls < 0 || le <= ls || le > a.duration_seconds + 1))) {
+          return { ok: false, error: "Some project details are out of range. Check the form and try again." };
+        }
+      }
       const since = Date.now() - HOUR;
       const recent = [...s.projects.values()].filter((p) => p.creatorId === userId && Date.parse(p.createdAt) > since).length;
       if (recent >= LOCAL_PROJECTS_PER_HOUR) return { ok: false, error: "You've hit the hourly publishing limit. Try again later." };
@@ -164,6 +176,11 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
                   mimeType: a.mime_type,
                   fileSizeBytes: a.file_size_bytes,
                   durationSeconds: a.duration_seconds,
+                  peaks: a.waveform_peaks ?? null,
+                  loop:
+                    a.loop_start_seconds != null && a.loop_end_seconds != null
+                      ? { start: a.loop_start_seconds, end: a.loop_end_seconds }
+                      : null,
                 },
               ],
         ),

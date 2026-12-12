@@ -228,6 +228,9 @@ interface ProjectRow {
     duration_seconds: number;
     sort_order?: number | null;
     default_gain?: number | null;
+    waveform_peaks?: number[] | null;
+    loop_start_seconds?: number | null;
+    loop_end_seconds?: number | null;
   }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
@@ -254,6 +257,8 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
       url: publicStorageUrl(a.bucket ?? "project-audio", a.storage_path),
       mimeType: a.mime_type,
       durationSeconds: a.duration_seconds,
+      peaks: a.waveform_peaks ?? null,
+      loop: a.loop_start_seconds != null && a.loop_end_seconds != null ? { start: a.loop_start_seconds, end: a.loop_end_seconds } : null,
     })),
     credits: [...r.credits]
       .sort((a, b) => a.sort_order - b.sort_order)
