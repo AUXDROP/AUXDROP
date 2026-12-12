@@ -1,0 +1,345 @@
+{
+  "name": "AUXDROP: Reddit monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "b0e11782-ccd5-404d-b7d0-2c23a76f0cc8",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3578d698-91da-4847-9a99-368d01fb9a72",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bfd8f25f-a6d0-452c-8f41-b18e5426e79f",
+              "name": "siteUrl",
+              "value": "https://auxdrop.com",
+              "type": "string"
+            },
+            {
+              "id": "e04b1e30-da86-4b43-a8de-d53d5179d15d",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/REPLACE_ME",
+              "type": "string"
+            },
+            {
+              "id": "5c04eebd-29f2-4db9-b21e-f2acac87e359",
+              "name": "subreddits",
+              "value": "GameAudio+gamedev+Unity3D+unrealengine+indiegames",
+              "type": "string"
+            },
+            {
+              "id": "e0fcf2f1-f4f9-43cd-b74b-7314079b248a",
+              "name": "query",
+              "value": "\"unity audio\" OR \"audio import\" OR \"loop seam\" OR \"looping seam\" OR \"seamless loop\" OR \"loop point\" OR \"asset store fee\" OR \"asset store commission\" OR \"fmod bank\" OR \"fmod template\" OR \"wwise soundbank\" OR \"game sound pricing\" OR \"sound designer rates\" OR \"how much to charge\" OR \"looking for a sound designer\" OR \"looking for a composer\"",
+              "type": "string"
+            },
+            {
+              "id": "fc3d63b3-bce2-42f6-a368-1a54ad85970a",
+              "name": "userAgent",
+              "value": "web:com.auxdrop.leads:v1.0 (by /u/REPLACE_WITH_YOUR_REDDIT_USERNAME)",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "026f503d-8931-4de2-9dad-67f858095159",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://oauth.reddit.com/r/{{ $json.subreddits }}/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "redditOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "restrict_sr",
+              "value": "1"
+            },
+            {
+              "name": "sort",
+              "value": "new"
+            },
+            {
+              "name": "t",
+              "value": "day"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            },
+            {
+              "name": "raw_json",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "={{ $json.userAgent }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "efb84cf5-3f55-428b-a6ea-1f6f46b6a099",
+      "name": "Search Reddit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "redditOAuth2Api": {
+          "id": "",
+          "name": "Reddit account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reddit search results -> raw leads for AUXDROP (the app classifies and dedupes).\n// Skips locked, archived, NSFW, removed and deleted posts, and anything older than 48 h.\nconst cutoff = Date.now() / 1000 - 48 * 3600;\nconst leads = [];\nfor (const item of $input.all()) {\n  for (const child of item.json?.data?.children ?? []) {\n    const p = child.data;\n    if (!p || p.locked || p.archived || p.over_18 || p.removed_by_category) continue;\n    if (!p.author || p.author === '[deleted]' || p.created_utc < cutoff) continue;\n    leads.push({\n      source: 'reddit',\n      externalId: p.name,\n      url: `https://www.reddit.com${p.permalink}`,\n      title: p.title ?? '',\n      text: (p.selftext ?? '').slice(0, 4000),\n      author: p.author,\n      authorUrl: `https://www.reddit.com/user/${p.author}`,\n      community: `r/${p.subreddit}`,\n      postedAt: new Date(p.created_utc * 1000).toISOString(),\n    });\n  }\n}\nif (!leads.length) return [];\nreturn [{ json: { leads: leads.slice(0, 50) } }];\n"
+      },
+      "id": "bef75a78-e585-4e47-8672-a40d724a3cf2",
+      "name": "Build leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.siteUrl }}/api/automation/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ leads: $json.leads }) }}"
+      },
+      "id": "58fc37d8-fe31-43d4-ad23-dd3172f862af",
+      "name": "Send leads to AUXDROP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AUXDROP automation token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "42b1b4be-b2da-430d-b92f-8d194630af2a",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "87d8ebd8-0364-4108-8c1d-0b348b213e56",
+      "name": "Any new leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.alert, allowed_mentions: { parse: [] } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "65c2dedd-57aa-4968-993c-53bff81e4dfb",
+      "name": "Alert on Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Reddit monitor (every 30 min)\nReads public posts through Reddit's OAuth API (credential: **Reddit account**, Reddit OAuth2 API). One search request per run, well under Reddit's 100 requests/minute.\n\n**Never posts, comments, votes or messages.** New relevant posts go to AUXDROP for a person to review at /admin/leads, and a summary goes to Discord.\n\nEdit **Config**: siteUrl, discordWebhookUrl, subreddits, query, and userAgent (put your Reddit username in it).",
+        "height": 300,
+        "width": 600
+      },
+      "id": "d3b6525a-63ec-4c58-a59b-dfaeebf6b653",
+      "name": "Note 8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Search Reddit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Reddit": {
+      "main": [
+        [
+          {
+            "node": "Build leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build leads": {
+      "main": [
+        [
+          {
+            "node": "Send leads to AUXDROP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send leads to AUXDROP": {
+      "main": [
+        [
+          {
+            "node": "Any new leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new leads?": {
+      "main": [
+        [
+          {
+            "node": "Alert on Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
