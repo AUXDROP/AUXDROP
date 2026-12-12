@@ -128,6 +128,7 @@ export async function getCreatorPortfolio(
     roles: p.roles as CreatorRole[],
     externalLinks: (p.external_links ?? []) as ExternalLink[],
     openToWork: p.open_to_work === true,
+    hourlyRateUsd: typeof p.hourly_rate_usd === "number" ? p.hourly_rate_usd : null,
   };
   const { data: rows } = await supabase
     .from("projects")
@@ -228,6 +229,9 @@ interface ProjectRow {
     duration_seconds: number;
     sort_order?: number | null;
     default_gain?: number | null;
+    waveform_peaks?: number[] | null;
+    loop_start_seconds?: number | null;
+    loop_end_seconds?: number | null;
   }[];
   credits: { credited_name: string; role_label: string; sort_order: number; profile: { username: string } | null }[];
 }
@@ -254,6 +258,8 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
       url: publicStorageUrl(a.bucket ?? "project-audio", a.storage_path),
       mimeType: a.mime_type,
       durationSeconds: a.duration_seconds,
+      peaks: a.waveform_peaks ?? null,
+      loop: a.loop_start_seconds != null && a.loop_end_seconds != null ? { start: a.loop_start_seconds, end: a.loop_end_seconds } : null,
     })),
     credits: [...r.credits]
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -285,3 +291,15 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
 }
 
 export { publicStorageUrl };
+
+/** A creator's hourly rate (USD) for the hire drawer, or null when unset. Reads `*` so it works before the column exists. */
+export async function getCreatorHourlyRate(username: string): Promise<number | null> {
+  const handle = username.toLowerCase();
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    return getLocalCreatorProfiles(getBackendMode() === "local").find((c) => c.username === handle)?.hourlyRateUsd ?? null;
+  }
+  const { data } = await supabase.from("profiles").select("*").eq("username", handle).maybeSingle();
+  const rate = (data as { hourly_rate_usd?: unknown } | null)?.hourly_rate_usd;
+  return typeof rate === "number" ? rate : null;
+}

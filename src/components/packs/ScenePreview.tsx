@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAudioStore } from "@/components/audio/audio-store";
 import { acquireAudioContext, disposeEngine, releaseAudioContext, suspendIdle } from "@/lib/audio/web-audio";
 import { CATEGORY_LABELS, type ProjectCategory } from "@/lib/types";
+import { dbToGain, nextVariation } from "@/lib/audio/variation";
+import { preloadPreview } from "@/lib/audio/preload";
 
 export interface SceneItem {
   id: string;
@@ -26,8 +28,9 @@ interface Engine {
   master: GainNode;
   bedGain: GainNode;
   bed: AudioBufferSourceNode | null;
-  /** One-shots currently sounding (disconnected when they end). */
+  /** One-shots currently sounding, with their variation nodes (disconnected when they end). */
   hits: Set<AudioBufferSourceNode>;
+  hitNodes: Map<AudioBufferSourceNode, AudioNode[]>;
   buffers: Map<string, Promise<AudioBuffer>>;
 }
 
@@ -47,6 +50,10 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
   const [loading, setLoading] = useState(false);
   const [lastHit, setLastHit] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [vary, setVary] = useState(true);
+  const [pan, setPan] = useState(false);
+  const varyRef = useRef({ vary, pan });
+  varyRef.current = { vary, pan };
   const engine = useRef<Engine | null>(null);
   const mounted = useRef(true);
   const stemOwner = useAudioStore((s) => s.stemOwner);
@@ -55,7 +62,7 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
     const e = engine.current;
     engine.current = null;
     if (!e) return;
-    disposeEngine({ ctx: e.ctx, nodes: [...(e.bed ? [e.bed] : []), ...e.hits, e.bedGain, e.master] });
+    disposeEngine({ ctx: e.ctx, nodes: [...(e.bed ? [e.bed] : []), ...e.hits, ...[...e.hitNodes.values()].flat(), e.bedGain, e.master] });
   }, []);
 
   const ensureEngine = useCallback((): Engine => {
@@ -69,7 +76,7 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
     const bedGain = ctx.createGain();
     bedGain.gain.value = bedLevel;
     bedGain.connect(master);
-    engine.current = { ctx, master, bedGain, bed: null, hits: new Set(), buffers: new Map() };
+    engine.current = { ctx, master, bedGain, bed: null, hits: new Set(), hitNodes: new Map(), buffers: new Map() };
     return engine.current;
   }, [owner, teardown, bedLevel]);
 
@@ -111,8 +118,10 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
           /* ended */
         }
         h.disconnect();
+        e.hitNodes.get(h)?.forEach((n) => n.disconnect());
       }
       e.hits.clear();
+      e.hitNodes.clear();
       suspendIdle(e.ctx);
     }
     setRunning(false);
@@ -157,14 +166,30 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
       try {
         const buf = await buffer(e, item);
         if (engine.current !== e) return;
+        // Variation engine: each hit gets its own speed, level, and (optionally) stereo position.
+        const v = nextVariation({ pitch: varyRef.current.vary, pan: varyRef.current.pan });
         const src = e.ctx.createBufferSource();
         src.buffer = buf;
-        src.connect(e.master);
+        src.playbackRate.value = v.rate;
+        const gain = e.ctx.createGain();
+        gain.gain.value = dbToGain(v.gainDb);
+        const nodes: AudioNode[] = [gain];
+        if (v.pan !== 0 && typeof e.ctx.createStereoPanner === "function") {
+          const p = e.ctx.createStereoPanner();
+          p.pan.value = v.pan;
+          src.connect(gain).connect(p).connect(e.master);
+          nodes.push(p);
+        } else {
+          src.connect(gain).connect(e.master);
+        }
         src.onended = () => {
           src.disconnect();
+          nodes.forEach((n) => n.disconnect());
           e.hits.delete(src);
+          e.hitNodes.delete(src);
         };
         e.hits.add(src);
+        e.hitNodes.set(src, nodes);
         src.start();
         setLastHit(item.id);
         if (!e.bed) setRunning(true);
@@ -280,12 +305,46 @@ export function ScenePreview({ packId, items, coverUrl }: { packId: string; item
             </label>
           </div>
 
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Pad options">
+            <button
+              type="button"
+              aria-pressed={vary}
+              onClick={() => setVary((x) => !x)}
+              data-testid="scene-vary"
+              className={clsx(
+                "rounded-full border px-3 py-1.5 text-xs font-semibold",
+                vary ? "border-ax-electric bg-ax-electric/15 text-ax-white" : "border-ax-border text-ax-silver hover:text-ax-white",
+              )}
+            >
+              Randomize pitch (±10%)
+            </button>
+            <button
+              type="button"
+              aria-pressed={pan}
+              onClick={() => setPan((x) => !x)}
+              data-testid="scene-pan"
+              className={clsx(
+                "rounded-full border px-3 py-1.5 text-xs font-semibold",
+                pan ? "border-ax-electric bg-ax-electric/15 text-ax-white" : "border-ax-border text-ax-silver hover:text-ax-white",
+              )}
+            >
+              Stereo pan
+            </button>
+          </div>
+
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Sound pads">
             {pads.map((p, i) => (
               <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => void hit(p)}
+                  onPointerEnter={() => {
+                    // Speculative preload: decode this pad before the click when the scene is live.
+                    const e = engine.current;
+                    if (e) void buffer(e, p).catch(() => {});
+                    else preloadPreview(p.url);
+                  }}
+                  onFocus={() => preloadPreview(p.url)}
                   data-testid="scene-pad"
                   className={clsx(
                     "flex w-full items-center gap-2 rounded-lg border px-3 py-3 text-left text-sm font-semibold transition-colors",

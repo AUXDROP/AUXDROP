@@ -45,7 +45,7 @@ describe("/creators params + filters", () => {
 describe("profile editor schema", () => {
   it("trims, de-duplicates roles, and nulls an empty location", () => {
     const p = profileSchema.parse({ displayName: " Ana ", bio: "hi", location: " ", roles: ["producer", "producer"], externalLinks: [] });
-    expect(p).toEqual({ displayName: "Ana", bio: "hi", location: null, roles: ["producer"], externalLinks: [], openToWork: false });
+    expect(p).toEqual({ displayName: "Ana", bio: "hi", location: null, roles: ["producer"], externalLinks: [], openToWork: false, hourlyRateUsd: null });
     expect(profileSchema.parse({ displayName: "Ana", roles: ["audio_implementer"], openToWork: true })).toMatchObject({ roles: ["audio_implementer"], openToWork: true });
   });
 

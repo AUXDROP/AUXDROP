@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { prepareUploadsAction, publishProjectAction } from "@/app/publish/actions";
 import { Field, inputClass } from "@/components/forms/Field";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { measurePeaks } from "@/lib/upload-client";
 import type { BackendMode } from "@/lib/backend";
 import {
   AI_DISCLOSURES,
@@ -258,16 +259,21 @@ export function PublishForm({ backend }: { backend: BackendMode }) {
         }
       }
 
-      // 4. Server verifies the stored files and creates the project.
+      // 4. Waveform peaks, drawn from the files already in the browser (cosmetic; skipped on failure).
+      setStatus("Drawing waveforms…");
+      const peaks = await Promise.all(chosen.map((c) => measurePeaks(c.file)));
+
+      // 5. Server verifies the stored files and creates the project.
       setStatus("Checking files and publishing…");
       const artworkPath = prep.targets.find((t) => t.slot === "artwork")!.path;
       const result = await publishProjectAction({
         projectId,
         metadata: metadata.data,
         artworkPath,
-        audio: chosen.map((c) => ({
+        audio: chosen.map((c, i) => ({
           variant: c.variant,
           label: c.label,
+          peaks: peaks[i] ?? null,
           path: prep.targets.find((t) => t.slot === c.variant)!.path,
         })),
         stems: stemPicks.map((s, i) => ({ label: s.label.trim(), path: prep.targets.find((t) => t.slot === `stem${i + 1}`)!.path })),

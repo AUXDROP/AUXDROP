@@ -9,7 +9,7 @@ import { Field, inputClass } from "@/components/forms/Field";
 import { fieldErrors as zodFieldErrors } from "@/lib/auth/schemas";
 import { CREATOR_ROLES, ROLE_LABELS, type CreatorProfile, type CreatorRole } from "@/lib/types";
 import { normalizeImageType, validateImageFile } from "@/lib/validation/audio";
-import { profileSchema } from "@/lib/validation/profile";
+import { parseHourlyRate, profileSchema } from "@/lib/validation/profile";
 import { uploadToTarget } from "@/lib/upload-client";
 
 type ImageState = { file: File | null; remove: boolean };
@@ -22,6 +22,7 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
   const [location, setLocation] = useState(profile.location ?? "");
   const [roles, setRoles] = useState<CreatorRole[]>(profile.roles);
   const [openToWork, setOpenToWork] = useState(profile.openToWork);
+  const [rate, setRate] = useState(profile.hourlyRateUsd ? String(profile.hourlyRateUsd) : "");
   const [links, setLinks] = useState(profile.externalLinks.map((l) => ({ ...l })));
   const [avatar, setAvatar] = useState<ImageState>({ file: null, remove: false });
   const [banner, setBanner] = useState<ImageState>({ file: null, remove: false });
@@ -48,7 +49,7 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const parsed = profileSchema.safeParse({ displayName, bio, location: location || null, roles, externalLinks: links, openToWork });
+    const parsed = profileSchema.safeParse({ displayName, bio, location: location || null, roles, externalLinks: links, openToWork, hourlyRateUsd: parseHourlyRate(rate) });
     if (!parsed.success) {
       setErrors(zodFieldErrors(parsed.error));
       return;
@@ -186,6 +187,18 @@ export function ProfileEditor({ profile }: { profile: CreatorProfile }) {
             <span className="block text-xs text-ax-muted">Shows a badge on your profile and lists you under &ldquo;Open to work&rdquo; in Creators.</span>
           </span>
         </label>
+        <Field id="hourlyRate" label="Hourly rate (USD, optional)" error={errors.hourlyRateUsd} hint="Whole dollars, $1 to $1,000. Shown on your profile and when studios hire you.">
+          <input
+            id="hourlyRate"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            inputMode="numeric"
+            placeholder="65"
+            maxLength={8}
+            aria-invalid={!!errors.hourlyRateUsd}
+            className={clsx(inputClass, "tabular max-w-40")}
+          />
+        </Field>
       </section>
 
       <section className={section} aria-labelledby="plinks-h">

@@ -29,6 +29,7 @@ class FakeSource extends FakeNode {
   loop = false;
   loopStart = 0;
   loopEnd = 0;
+  playbackRate = { value: 1 };
   started = false;
   stopped = false;
   onended: (() => void) | null = null;

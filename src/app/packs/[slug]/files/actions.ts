@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { packFileBackendForCurrentUser } from "@/lib/commerce/context";
-import { confirmPackFiles, editPackFile, preparePackFileUploads, removePackFile, setPackPrice } from "@/lib/pack-files/service";
+import { confirmPackFiles, editPackFile, importPackMetadata, preparePackFileUploads, removePackFile, setPackPrice } from "@/lib/pack-files/service";
+import type { ImportError } from "@/lib/pack-files/metadata-import";
 import type { Result, UploadTarget } from "@/lib/publish/service";
 
 async function run<T extends object>(fn: (b: Extract<Awaited<ReturnType<typeof packFileBackendForCurrentUser>>, { ok: true }>["backend"]) => Promise<Result<T>>): Promise<Result<T>> {
@@ -36,4 +37,19 @@ export async function removePackFileAction(fileId: unknown): Promise<Result<obje
 
 export async function setPackPriceAction(input: unknown): Promise<Result<object>> {
   return run((b) => setPackPrice(b, input));
+}
+
+export async function importPackMetadataAction(
+  input: unknown,
+): Promise<Result<{ updated: number }> | { ok: false; error: string; importErrors: ImportError[] }> {
+  const ctx = await packFileBackendForCurrentUser();
+  if (!ctx.ok) return { ok: false, error: ctx.error };
+  try {
+    const res = await importPackMetadata(ctx.backend, input);
+    if (res.ok) revalidatePath("/packs", "layout");
+    return res;
+  } catch (e) {
+    console.error("[pack-files] metadata import failed:", (e as Error).message);
+    return { ok: false, error: "That didn't work. Please try again." };
+  }
 }

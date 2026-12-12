@@ -16,6 +16,7 @@ import type { RangeReader } from "../validation/audio-metadata";
 import { probeWav } from "../validation/wav";
 import type { PackFile } from "../types";
 import type { Result, StoredObject, UploadTarget } from "../publish/service";
+import { parseMetadataFile, validateMetadataRows, MAX_IMPORT_BYTES, type ImportError, type MetadataPatch } from "./metadata-import";
 
 export const PACK_FILES_BUCKET = "pack-files";
 export const WAV_TYPES = ["audio/wav", "audio/x-wav"] as const;
@@ -53,6 +54,8 @@ export interface PackFileBackend {
   insertFiles(rows: NewPackFileRow[]): Promise<Result<object>>;
   updateFile(id: string, patch: { display_name: string; folder: string; ucs_cat_id: string | null; loopable: boolean; sort_order: number }): Promise<Result<object>>;
   deleteFile(id: string): Promise<Result<{ path: string }>>;
+  /** Applies every patch in one transaction, or none (apply_pack_file_metadata()). */
+  applyMetadata(packId: string, patches: MetadataPatch[]): Promise<Result<object>>;
   setPrice(packId: string, priceCents: number | null): Promise<Result<object>>;
 }
 
@@ -222,12 +225,45 @@ export async function setPackPrice(backend: PackFileBackend, raw: unknown): Prom
   return backend.setPrice(parsed.data.packId, parsed.data.priceCents);
 }
 
+export const importSchema = z.object({
+  packId: UUID,
+  fileName: z.string().trim().min(1).max(200).regex(/\.(json|csv)$/i, "Upload a manifest.json or a .csv file."),
+  text: z.string().max(MAX_IMPORT_BYTES * 2),
+});
+
+/**
+ * Bulk metadata from manifest.json / CSV: parse, check every row against the
+ * pack's files, and only then write all rows in one transaction. Any error
+ * returns the full row-level list and changes nothing.
+ */
+export async function importPackMetadata(
+  backend: PackFileBackend,
+  raw: unknown,
+): Promise<Result<{ updated: number }> | { ok: false; error: string; importErrors: ImportError[] }> {
+  const parsed = importSchema.safeParse(raw);
+  if (!parsed.success) return parseFail(parsed.error);
+  const { packId, fileName, text } = parsed.data;
+  if (!(await backend.ownPack(packId))) return { ok: false, error: "Pack not found." };
+  const read = parseMetadataFile(text, fileName);
+  if (!read.ok) return { ok: false, error: "Nothing was saved. Fix these problems and upload again.", importErrors: read.errors };
+  const files = await backend.listFiles(packId);
+  if (files.length === 0) return { ok: false, error: "Upload the WAVs first, then their metadata." };
+  const checked = validateMetadataRows(read.rows, files);
+  if (!checked.ok) return { ok: false, error: "Nothing was saved. Fix these problems and upload again.", importErrors: checked.errors };
+  const res = await backend.applyMetadata(packId, checked.patches);
+  if (!res.ok) return res;
+  return { ok: true, updated: checked.patches.length };
+}
+
 export function friendlyPackFileError(message: string | undefined): string {
   const m = message ?? "";
   if (/200 files/i.test(m)) return `A pack holds up to ${PACK_FILE_LIMITS.maxFiles} files.`;
   if (/storage is full/i.test(m)) return "This pack's storage is full.";
   if (/Rate limit/i.test(m)) return "You've hit the hourly upload limit. Try again later.";
   if (/own pack|row-level security/i.test(m)) return "You can only add files to your own packs.";
+  if (/apply_pack_file_metadata|bpm|musical_key|tags/i.test(m) && /does not exist|schema cache|Could not find/i.test(m)) {
+    return "Bulk metadata needs the latest database update.";
+  }
   if (/check constraint|price/i.test(m)) return "Some details are out of range. Check and try again.";
   return "Saving failed. Please try again.";
 }

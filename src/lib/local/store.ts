@@ -44,6 +44,7 @@ export interface LocalProfile {
   avatarPath?: string | null;
   bannerPath?: string | null;
   openToWork: boolean;
+  hourlyRateUsd?: number | null;
   createdAt: string;
 }
 
@@ -57,10 +58,12 @@ export interface LocalAudio {
   mimeType: string;
   fileSizeBytes: number;
   durationSeconds: number;
+  peaks?: number[] | null;
+  loop?: { start: number; end: number } | null;
 }
 
 /** A mixer stem (audio_media variant 'stem'). */
-export interface LocalStem extends Omit<LocalAudio, "variant" | "bucket"> {
+export interface LocalStem extends Omit<LocalAudio, "variant" | "bucket" | "peaks" | "loop"> {
   sortOrder: number;
   defaultGain: number | null;
 }
@@ -221,6 +224,9 @@ export interface LocalPackFile {
   loopStartSample: number | null;
   loopEndSample: number | null;
   sortOrder: number;
+  bpm?: number | null;
+  musicalKey?: string | null;
+  tags?: string[];
   createdAt: string;
 }
 

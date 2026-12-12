@@ -7,6 +7,7 @@ import clsx from "clsx";
 import {
   confirmPackFilesAction,
   editPackFileAction,
+  importPackMetadataAction,
   preparePackFilesAction,
   removePackFileAction,
   setPackPriceAction,
@@ -17,6 +18,7 @@ import { formatBytes, loopSeconds } from "@/lib/packaging/format";
 import { formatDuration } from "@/lib/validation/audio";
 import { inputClass } from "@/components/forms/Field";
 import type { PackFile, PayoutStatus } from "@/lib/types";
+import { metadataTemplateCsv, MAX_IMPORT_BYTES, type ImportError } from "@/lib/pack-files/metadata-import";
 
 type Mode = "none" | "free" | "paid";
 
@@ -46,6 +48,37 @@ export function PackFilesManager({
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [folder, setFolder] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string; errors?: ImportError[] } | null>(null);
+
+  async function onMetadata(file: File | undefined) {
+    if (!file) return;
+    setImportMsg(null);
+    if (file.size > MAX_IMPORT_BYTES) return setImportMsg({ ok: false, text: "The file is over 256 KB." });
+    setImporting(true);
+    try {
+      const res = await importPackMetadataAction({ packId, fileName: file.name, text: await file.text() });
+      if (res.ok) {
+        setImportMsg({ ok: true, text: `Updated ${res.updated} file${res.updated === 1 ? "" : "s"}.` });
+        router.refresh();
+      } else {
+        setImportMsg({ ok: false, text: res.error, errors: "importErrors" in res ? res.importErrors : undefined });
+      }
+    } catch {
+      setImportMsg({ ok: false, text: "Import failed. Check your connection and try again." });
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function downloadTemplate() {
+    const url = URL.createObjectURL(new Blob([metadataTemplateCsv(files)], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${packSlug}-metadata.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const used = files.reduce((n, f) => n + f.fileSizeBytes, 0);
 
   async function savePrice(e: React.FormEvent) {
@@ -177,6 +210,52 @@ export function PackFilesManager({
       </section>
 
       {files.length > 0 && (
+        <section className={card} aria-labelledby="meta-h" data-testid="metadata-import">
+          <h2 id="meta-h" className="font-display text-lg font-semibold">Bulk metadata</h2>
+          <p className="text-sm text-ax-silver">
+            Upload a <span className="font-mono">manifest.json</span> or CSV to set names, folders, UCS CatIDs, loop flags, order, BPM, key, and tags for many
+            files at once. Rows match files by their uploaded file name; empty cells keep the current value. Every row is checked first: if any row has a
+            problem, nothing is saved.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className={clsx("cursor-pointer rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver", importing && "pointer-events-none opacity-50")}>
+              {importing ? "Checking…" : "Upload manifest.json or CSV"}
+              <input
+                type="file"
+                accept=".json,.csv,application/json,text/csv"
+                className="sr-only"
+                data-testid="metadata-input"
+                disabled={importing}
+                onChange={(e) => {
+                  void onMetadata(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button type="button" onClick={downloadTemplate} className="text-sm font-semibold text-ax-signal hover:underline" data-testid="metadata-template">
+              Download CSV template
+            </button>
+          </div>
+          {importMsg && (
+            <div role="status" data-testid="metadata-msg" className={clsx("text-sm", importMsg.ok ? "text-status-success" : "text-status-warning")}>
+              <p>{importMsg.text}</p>
+              {importMsg.errors && importMsg.errors.length > 0 && (
+                <ul className="mt-2 flex max-h-60 flex-col gap-1 overflow-y-auto text-xs text-ax-silver" data-testid="metadata-errors">
+                  {importMsg.errors.slice(0, 100).map((er, i) => (
+                    <li key={i}>
+                      <span className="tabular text-ax-white">{er.row === 0 ? "File" : `Row ${er.row}`}</span>
+                      {er.field ? <span className="text-ax-muted"> · {er.field}</span> : null}: {er.message}
+                    </li>
+                  ))}
+                  {importMsg.errors.length > 100 && <li>…and {importMsg.errors.length - 100} more.</li>}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {files.length > 0 && (
         <section className={card} aria-labelledby="dl-h">
           <h2 id="dl-h" className="font-display text-lg font-semibold">What buyers download</h2>
           <p className="text-sm text-ax-silver">
@@ -223,6 +302,9 @@ function FileRow({ f, onChanged }: { f: PackFile; onChanged: () => void }) {
         <span className="tabular">{(f.sampleRateHz / 1000).toFixed(1)} kHz · {f.bitDepth}-bit · {f.channels === 1 ? "mono" : f.channels === 2 ? "stereo" : `${f.channels} ch`}</span>
         <span className="tabular">{formatBytes(f.fileSizeBytes)}</span>
         {f.loopEndSample !== null && <span className="tabular" data-testid="file-loop">loop points {loop ?? "set"}</span>}
+        {f.bpm ? <span className="tabular" data-testid="file-bpm">{f.bpm} BPM</span> : null}
+        {f.musicalKey ? <span data-testid="file-key">{f.musicalKey}</span> : null}
+        {f.tags?.length ? <span data-testid="file-tags">{f.tags.join(", ")}</span> : null}
       </div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_120px_auto_auto] sm:items-center">
         <input aria-label="Name" value={v.displayName} onChange={(e) => setV({ ...v, displayName: e.target.value })} maxLength={80} className={inputClass} />

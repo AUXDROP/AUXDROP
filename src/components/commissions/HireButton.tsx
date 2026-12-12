@@ -18,6 +18,8 @@ export function HireButton({
   displayName,
   packSlug = null,
   packTitle = null,
+  projectTitle = null,
+  projectSlug = null,
   signedIn,
   isSelf = false,
   className,
@@ -26,6 +28,9 @@ export function HireButton({
   displayName: string;
   packSlug?: string | null;
   packTitle?: string | null;
+  /** Pre-fills the request with the project being previewed (player hire drawer). */
+  projectTitle?: string | null;
+  projectSlug?: string | null;
   signedIn: boolean;
   isSelf?: boolean;
   className?: string;
@@ -34,7 +39,15 @@ export function HireButton({
   const uid = useId();
   const pathname = usePathname();
   const router = useRouter();
-  const [v, setV] = useState({ title: packTitle ? `Custom sounds like ${packTitle}` : "", brief: "", studioName: "", projectUrl: "", budgetMin: "", budgetMax: "", deadline: "" });
+  const [v, setV] = useState({
+    title: packTitle ? `Custom sounds like ${packTitle}` : projectTitle ? `Custom audio like ${projectTitle}` : "",
+    brief: projectSlug ? `I heard "${projectTitle ?? projectSlug}" (/projects/${projectSlug}) and want something in this direction.\n\n` : "",
+    studioName: "",
+    projectUrl: "",
+    budgetMin: "",
+    budgetMax: "",
+    deadline: "",
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});

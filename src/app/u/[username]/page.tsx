@@ -151,7 +151,16 @@ export default async function CreatorPage({ params, searchParams }: { params: Pa
             </ul>
           )}
 
-          {profile.openToWork && <OpenToWorkBadge className="self-start" />}
+          {(profile.openToWork || profile.hourlyRateUsd) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {profile.openToWork && <OpenToWorkBadge />}
+              {profile.hourlyRateUsd ? (
+                <span className="rounded-full border border-ax-border px-2.5 py-0.5 text-xs text-ax-silver" data-testid="profile-rate">
+                  <span className="tabular font-semibold text-ax-white">${profile.hourlyRateUsd}</span>/hr
+                </span>
+              ) : null}
+            </div>
+          )}
 
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-ax-silver">
             {profile.location && <span data-testid="profile-location">⌖ {profile.location}</span>}

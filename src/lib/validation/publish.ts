@@ -3,6 +3,7 @@
  * actions. The database repeats the important limits as CHECK constraints.
  */
 import { z } from "zod";
+import { MIN_PEAK_POINTS, PEAK_POINTS } from "../audio/peaks";
 import { AUDIO_VARIANTS, BIT_DEPTHS, CHANNEL_LAYOUTS, MAX_STEM_SECONDS, MAX_STEMS, SAMPLE_RATES, type AudioVariant } from "../types";
 import { USERNAME_PATTERN } from "../auth/schemas";
 import { aiDisclosureSchema, categorySchema, httpsUrlSchema } from "./project";
@@ -196,6 +197,8 @@ export const publishPayloadSchema = z
           variant: variantSchema,
           label: z.string().trim().max(40).default(""),
           path: z.string().min(1).max(300),
+          /** Waveform peaks the browser computed from this file (0..100, 16 to 800 points). Cosmetic; optional. */
+          peaks: z.array(z.number().int().min(0).max(100)).min(MIN_PEAK_POINTS).max(PEAK_POINTS).nullish(),
         }),
       )
       .min(1)

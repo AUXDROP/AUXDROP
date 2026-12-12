@@ -22,6 +22,7 @@ import {
   validateImageFile,
 } from "../validation/audio";
 import { mimeMatches, probeAudio, sniffType, type RangeReader } from "../validation/audio-metadata";
+import { probeWav } from "../validation/wav";
 import {
   DEFAULT_VARIANT_LABELS,
   stemSetError,
@@ -84,6 +85,10 @@ export interface PublishRow {
     /** Stems only: layer order 0..5. */
     sort_order?: number;
     default_gain?: number | null;
+    /** Single-track sources only: drawn waveform (0..100) and WAV smpl loop points. */
+    waveform_peaks?: number[] | null;
+    loop_start_seconds?: number | null;
+    loop_end_seconds?: number | null;
   }[];
   credits: { credited_name: string; role_label: string; credited_username: string | null }[];
 }
@@ -115,6 +120,7 @@ export interface ProfileRow {
   roles: string[];
   external_links: { label: string; url: string }[];
   open_to_work: boolean;
+  hourly_rate_usd: number | null;
   /** Omitted = unchanged; null = cleared. */
   avatar_url?: string | null;
   banner_url?: string | null;
@@ -271,6 +277,9 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
       mime_type: v.mimeType,
       file_size_bytes: v.size,
       duration_seconds: v.durationSeconds,
+      waveform_peaks: a.peaks ?? null,
+      loop_start_seconds: v.loop?.start ?? null,
+      loop_end_seconds: v.loop?.end ?? null,
     });
   }
 
@@ -310,7 +319,15 @@ export async function publishProject(backend: PublishBackend, raw: unknown): Pro
 // ---------------------------------------------------------------------------
 
 export type VerifiedAudio =
-  | { ok: true; mimeType: string; size: number; durationSeconds: number; exactSeconds: number }
+  | {
+      ok: true;
+      mimeType: string;
+      size: number;
+      durationSeconds: number;
+      exactSeconds: number;
+      /** WAV only: the first forward loop in the smpl chunk, in seconds. */
+      loop?: { start: number; end: number } | null;
+    }
   | { ok: false; error: string };
 
 /** Real size, format from magic bytes, and duration from the file header (never the client's numbers). */
@@ -329,8 +346,16 @@ export async function verifyStoredAudio(backend: PublishBackend, bucket: string,
     return { ok: false, error: "Couldn't read the audio duration. Try re-exporting the file." };
   }
   if (probe.durationSeconds > MAX_AUDIO_SECONDS + 0.5) return { ok: false, error: "Audio must be 10 minutes or shorter." };
+  let loop: { start: number; end: number } | null = null;
+  if (probe.type === "audio/wav") {
+    const wav = await probeWav(backend.reader(bucket, path), st.size).catch(() => null);
+    if (wav?.loop && wav.sampleRateHz > 0) {
+      loop = { start: wav.loop.start / wav.sampleRateHz, end: wav.loop.end / wav.sampleRateHz };
+    }
+  }
   return {
     ok: true,
+    loop,
     mimeType: mime,
     size: st.size,
     durationSeconds: Math.min(MAX_AUDIO_SECONDS, Math.max(1, Math.round(probe.durationSeconds))),

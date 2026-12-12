@@ -1,3 +1,4 @@
+import { SEED_PEAKS } from "./peaks";
 import { EMPTY_GAME_AUDIO, type ExploreProject } from "../types";
 import { SEED_CREATORS, SEED_PROJECTS, seedCoverPath, seedDisplayBpm } from "./data";
 
@@ -26,6 +27,7 @@ export function getSeedExploreProjects(): ExploreProject[] {
         url: `/seed/audio/${p.slug}-${a.variant}.mp3`,
         mimeType: "audio/mpeg",
         durationSeconds: a.durationSeconds,
+        peaks: SEED_PEAKS[`/seed/audio/${p.slug}-${a.variant}.mp3`] ?? null,
       })),
       credits: p.credits.map((cr) => ({
         creditedName: cr.name,

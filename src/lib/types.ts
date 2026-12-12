@@ -115,6 +115,10 @@ export interface AudioSource {
   url: string;
   mimeType: string;
   durationSeconds: number;
+  /** Waveform peaks (0..100) computed at publish time; absent on older uploads. */
+  peaks?: number[] | null;
+  /** Loop region in seconds from the WAV smpl chunk; absent = loop the whole file. */
+  loop?: { start: number; end: number } | null;
 }
 
 /**
@@ -173,6 +177,22 @@ export interface PlayableTrack {
   sources: AudioSource[];
   /** Project id for anonymous play counts (Creator Pro analytics); unset for challenge entries. */
   statsProjectId?: string;
+  /** Set where the creator is open to work: the player bar shows the "Hire" drawer. */
+  hire?: HireContext;
+}
+
+/** What the player's hire drawer needs to open a pre-filled Scout Desk request. */
+export interface HireContext {
+  username: string;
+  displayName: string;
+  signedIn: boolean;
+  isSelf: boolean;
+  /** The creator's hourly rate (USD), when they set one. */
+  hourlyRateUsd?: number | null;
+  projectTitle?: string | null;
+  projectSlug?: string | null;
+  packSlug?: string | null;
+  packTitle?: string | null;
 }
 
 export interface ExternalLink {
@@ -199,6 +219,8 @@ export interface CreatorProfile {
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
   openToWork: boolean;
+  /** Creator's own hourly rate in whole US dollars (1..1000); null/absent = not set. */
+  hourlyRateUsd?: number | null;
   /** Creator Pro (set only where discovery shows the Pro marker). */
   isPro?: boolean;
 }
@@ -387,6 +409,10 @@ export interface PackFile {
   loopStartSample: number | null;
   loopEndSample: number | null;
   sortOrder: number;
+  /** Creator-declared (bulk metadata import); null/empty when unset. */
+  bpm?: number | null;
+  musicalKey?: string | null;
+  tags?: string[];
 }
 
 export interface PackSale {

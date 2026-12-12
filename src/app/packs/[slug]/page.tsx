@@ -1,3 +1,4 @@
+import { getCreatorHourlyRate } from "@/lib/projects/queries";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,6 +54,7 @@ export default async function PackPage({ params }: { params: Params }) {
   if (!pack) notFound();
   const [user, admin] = await Promise.all([getCurrentUser(), getAdminContext()]);
   const isOwner = user?.id === pack.creator.id;
+  const hourlyRateUsd = await getCreatorHourlyRate(pack.creator.username);
   const isSample = SEED_PACKS.some((p) => p.id === pack.id);
   const store = safeStoreUrl(pack.storeUrl);
   const [sale, owned] = await Promise.all([getPackSale(pack.id), user ? ownsPack(user.id, pack.id) : Promise.resolve(false)]);
@@ -112,7 +114,17 @@ export default async function PackPage({ params }: { params: Params }) {
             <h2 id="previews-h" className="font-display mb-3 text-lg font-semibold">Previews</h2>
             <ol className="flex flex-col divide-y divide-ax-border" data-testid="pack-items">
               {pack.items.map((item, idx) => {
-                const track = toPlayableTrack(item);
+                const track = toPlayableTrack(item, {
+                  hire: {
+                    username: pack.creator.username,
+                    displayName: pack.creator.displayName,
+                    signedIn: !!user,
+                    isSelf: isOwner,
+                    hourlyRateUsd,
+                    packSlug: pack.slug,
+                    packTitle: pack.title,
+                  },
+                });
                 const primary = track.sources[0];
                 const chips = cardSpecChips(item.gameAudio, 3);
                 return (

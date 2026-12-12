@@ -4,6 +4,7 @@ import clsx from "clsx";
 import type { PlayableTrack } from "@/lib/types";
 import { useAudioStore } from "@/components/audio/audio-store";
 import { PauseIcon, PlayIcon } from "@/components/audio/icons";
+import { preloadPreview } from "@/lib/audio/preload";
 
 export function PlayButton({
   track,
@@ -23,6 +24,8 @@ export function PlayButton({
     <button
       type="button"
       onClick={() => toggle(track)}
+      onPointerEnter={() => preloadPreview(track.sources[0]?.url)}
+      onFocus={() => preloadPreview(track.sources[0]?.url)}
       aria-label={`${playing ? "Pause" : "Play"} ${track.title}`}
       aria-pressed={playing}
       data-testid="play-button"
