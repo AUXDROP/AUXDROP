@@ -114,7 +114,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /**
- * The prompt the n8n outreach flow sends to Claude (optional). The app checks
+ * The prompt the drafts job sends to Claude (optional). The app checks
  * whatever comes back with finalizeDraft() and falls back to the template.
  */
 export function claudePrompt(lead: Lead, site = getSiteUrl()): string {

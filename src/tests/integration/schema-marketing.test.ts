@@ -157,4 +157,21 @@ describe.skipIf(!url)("marketing leads schema", () => {
       expect((await db.query("select count(*)::int as n from marketing_opt_outs")).rows[0].n).toBe(1);
     });
   });
+
+  it("cron run log: service role writes, admins read, nobody else sees it", async () => {
+    await tx(async () => {
+      await as("service_role");
+      const { rows } = await db.query("insert into marketing_cron_runs (job, trigger) values ('reddit', 'cron') returning id");
+      await db.query("update marketing_cron_runs set status = 'ok', stats = '{\"created\": 2}', finished_at = now() where id = $1", [rows[0].id]);
+      await rejects(() => db.query("insert into marketing_cron_runs (job) values ('tweet')"), /check constraint/);
+      await rejects(() => db.query("insert into marketing_cron_runs (job, stats) values ('itch', '[]')"), /check constraint/);
+      await as("authenticated", ADMIN);
+      expect((await db.query("select status, stats from marketing_cron_runs")).rows).toEqual([{ status: "ok", stats: { created: 2 } }]);
+      await rejects(() => db.query("insert into marketing_cron_runs (job) values ('itch')"), /permission denied/);
+      await as("authenticated", LENA);
+      expect((await db.query("select * from marketing_cron_runs")).rowCount).toBe(0);
+      await as("anon");
+      await rejects(() => db.query("select * from marketing_cron_runs"), /permission denied/);
+    });
+  });
 });

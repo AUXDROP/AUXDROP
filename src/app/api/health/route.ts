@@ -4,7 +4,7 @@ import { getBackendMode, hasSupabaseSecretKey } from "@/lib/backend";
 import { stripeEnv } from "@/lib/commerce/stripe";
 import { paymentsMode } from "@/lib/commerce/gateway";
 import { studioPriceId } from "@/lib/studio/context";
-import { automationToken } from "@/lib/marketing/backend";
+import { claudeDraftsEnabled, cronSecret, discordWebhookUrl, redditCredentials } from "@/lib/marketing/cron/config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +22,11 @@ export function GET() {
     stripeProPrices: [stripeEnv().proPriceId && "month", stripeEnv().proYearlyPriceId && "year"].filter(Boolean),
     stripeStudioPrice: !!studioPriceId(),
     payments: paymentsMode(),
-    // n8n marketing workflows (AUTOMATION_API_TOKEN, 32+ characters).
-    automationConfigured: !!automationToken(),
+    // In-app lead jobs (Vercel Cron): CRON_SECRET (16+ characters) turns them on.
+    cronConfigured: !!cronSecret(),
+    redditConfigured: !!redditCredentials(),
+    discordAlertsConfigured: !!discordWebhookUrl(),
+    claudeDrafts: claudeDraftsEnabled(),
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
   });
 }

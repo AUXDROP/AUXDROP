@@ -1,6 +1,6 @@
 /**
- * Lead pipeline rules (backend-agnostic). Called by the n8n endpoints under
- * /api/automation/* (token-authenticated), the admin leads page, and the
+ * Lead pipeline rules (backend-agnostic). Called by the lead jobs (Vercel Cron,
+ * /api/cron/*, CRON_SECRET), the admin leads page, and the
  * public /opt-out page.
  */
 import { getSiteUrl } from "../env";
@@ -113,7 +113,7 @@ export async function ingestLeads(
   return { ok: true, results, created: created.length, alert: created.length ? newLeadsAlert(created) : null };
 }
 
-/** Leads waiting for a draft, with everything the n8n outreach flow needs (template + optional Claude prompt). */
+/** Leads waiting for a draft, with everything the drafts job needs (template + optional Claude prompt). */
 export async function draftQueue(backend: MarketingBackend, limit: number) {
   const n = Math.max(1, Math.min(DRAFT_QUEUE_MAX, Math.floor(limit) || 10));
   const leads = await backend.listLeads({ status: "new", needsDraft: true, limit: n });
@@ -243,7 +243,7 @@ export function friendlyGuardError(message: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Alerts + digest (Discord text; the n8n flows only forward it)
+// Alerts + digest (Discord text; the cron jobs post it to the owner's webhook)
 // ---------------------------------------------------------------------------
 
 /** Neutralise mentions and markdown links in untrusted text (the webhook also sends allowed_mentions: none). */

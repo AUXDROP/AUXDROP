@@ -1,6 +1,6 @@
 /**
  * Relevance rules for public posts and listings the workflows find. Pure, so
- * the n8n flows stay simple (they send raw text) and the rules are tested here.
+ * the jobs stay simple (they pass raw text) and the rules are tested here.
  *
  * A post is kept only when it matches at least one phrase below; everything
  * else is dropped as "irrelevant" and never stored.

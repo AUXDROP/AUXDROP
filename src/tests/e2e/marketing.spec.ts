@@ -2,21 +2,22 @@ import { expect, test } from "@playwright/test";
 import { signUp, uniqueUser } from "./helpers";
 
 // Same value as playwright.config.ts (local demo server only).
-const TOKEN = "e2e-automation-token-0123456789abcdef";
-const auth = { authorization: `Bearer ${TOKEN}` };
+const CRON_SECRET = "e2e-cron-secret-0123456789abcdef";
 
-test.describe("marketing automation", () => {
-  test("the n8n endpoints need the token", async ({ request }) => {
-    expect((await request.post("/api/automation/leads", { data: { leads: [] } })).status()).toBe(401);
-    expect((await request.get("/api/automation/digest", { headers: { authorization: "Bearer wrong-token-wrong-token-wrong-token" } })).status()).toBe(401);
-    expect((await request.get("/api/automation/digest", { headers: auth })).status()).toBe(200);
+test.describe("lead jobs", () => {
+  test("the cron routes need CRON_SECRET", async ({ request }) => {
+    expect((await request.get("/api/cron/digest")).status()).toBe(401);
+    expect((await request.get("/api/cron/digest", { headers: { authorization: "Bearer wrong-secret-wrong-secret" } })).status()).toBe(401);
+    expect((await request.get("/api/cron/nope", { headers: { authorization: `Bearer ${CRON_SECRET}` } })).status()).toBe(404);
+    const digest = await request.get("/api/cron/digest", { headers: { authorization: `Bearer ${CRON_SECRET}` } });
+    expect(digest.status()).toBe(200);
+    expect(["ok", "skipped"]).toContain((await digest.json()).status);
   });
 
-  test("a lead from n8n gets a draft, an admin reviews it and marks it sent", async ({ page, request }, info) => {
+  test("a found lead gets a draft from Run now, an admin reviews it and marks it sent", async ({ page, request }, info) => {
     const id = `${info.project.name}${Date.now().toString(36)}`;
     const author = `e2eaudio${id}`.toLowerCase();
-    const ingest = await request.post("/api/automation/leads", {
-      headers: auth,
+    const ingest = await request.post("/api/local-marketing", {
       data: {
         leads: [
           {
@@ -38,12 +39,6 @@ test.describe("marketing automation", () => {
     expect(body.alert).toContain("1 new lead");
     const leadId = body.results[0].id as string;
 
-    const draft = await request.post(`/api/automation/leads/${leadId}/draft`, {
-      headers: auth,
-      data: { source: "claude", draft: "Your loops will be engine-ready everywhere!" },
-    });
-    expect(await draft.json()).toMatchObject({ ok: true, usedTemplate: true });
-
     // Non-admins get the 404 page.
     await signUp(page, "/account", uniqueUser("e2eplain"));
     await page.goto("/admin/leads");
@@ -51,6 +46,12 @@ test.describe("marketing automation", () => {
 
     await page.context().clearCookies();
     await signUp(page, "/account", uniqueUser("e2eadmin"));
+    await page.goto("/admin/leads?status=all");
+    const jobs = page.getByTestId("lead-jobs");
+    await jobs.locator("summary").click();
+    await jobs.getByTestId("run-drafts").click();
+    await expect(jobs.getByTestId("job-note")).toContainText("Outreach drafts: Done");
+    await expect(jobs.locator('[data-job="drafts"]').getByTestId("job-last-run")).toContainText("ok");
     await page.goto("/admin/leads");
     const card = page.locator(`[data-lead-id="${leadId}"]`);
     await expect(card).toBeVisible();
@@ -78,8 +79,7 @@ test.describe("marketing automation", () => {
     await page.getByTestId("opt-out-submit").click();
     await expect(page.getByTestId("opt-out-done")).toBeVisible();
 
-    const res = await request.post("/api/automation/leads", {
-      headers: auth,
+    const res = await request.post("/api/local-marketing", {
       data: { leads: [{ source: "reddit", externalId: `t3_${handle}`, url: "https://www.reddit.com/r/GameAudio/y", title: "Seamless loop help", author: handle }] },
     });
     expect((await res.json()).results[0].result).toBe("opted_out");

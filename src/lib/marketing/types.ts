@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Marketing lead pipeline (migration 20261219040000_marketing_leads.sql).
- * The n8n workflows find public posts and listings, the app classifies them and
+ * The daily lead jobs (Vercel Cron) find public posts and listings, the app classifies them and
  * drafts a message, and an admin reviews and sends by hand. Nothing is ever
  * posted or sent automatically.
  */
