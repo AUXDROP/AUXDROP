@@ -1,10 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { classifyLead, normalizeHandle, toExcerpt } from "@/lib/marketing/signals";
 import { DISCLOSURE, claudePrompt, finalizeDraft, templateDraft } from "@/lib/marketing/drafts";
 import { discordSafe, newLeadsAlert } from "@/lib/marketing/service";
-import { checkAutomationToken } from "@/lib/marketing/backend";
 import { LEAD_SIGNALS, type Lead } from "@/lib/marketing/types";
 
 const SITE = "https://auxdrop.com";
@@ -116,54 +113,9 @@ describe("alerts", () => {
   });
 });
 
-describe("automation token", () => {
-  const env = { AUTOMATION_API_TOKEN: "t".repeat(40) } as unknown as NodeJS.ProcessEnv;
-  it("is off without a 32+ character token", () => {
-    expect(checkAutomationToken(`Bearer ${"t".repeat(40)}`, {} as NodeJS.ProcessEnv)).toBe("not_configured");
-    expect(checkAutomationToken("Bearer short", { AUTOMATION_API_TOKEN: "short" } as unknown as NodeJS.ProcessEnv)).toBe("not_configured");
-  });
-  it("accepts only the exact bearer token", () => {
-    expect(checkAutomationToken(`Bearer ${"t".repeat(40)}`, env)).toBe("ok");
-    expect(checkAutomationToken(`bearer ${"t".repeat(40)}`, env)).toBe("ok");
-    expect(checkAutomationToken(`Bearer ${"t".repeat(39)}`, env)).toBe("unauthorized");
-    expect(checkAutomationToken("t".repeat(40), env)).toBe("unauthorized");
-    expect(checkAutomationToken(null, env)).toBe("unauthorized");
-  });
-});
-
 describe("toExcerpt", () => {
   it("strips HTML and clips", () => {
     expect(toExcerpt("<p>Hello&nbsp;<b>world</b></p>")).toBe("Hello world");
     expect(toExcerpt("a".repeat(50), 10)).toHaveLength(10);
   });
-});
-
-describe("n8n workflows", () => {
-  const dir = path.resolve(__dirname, "../../../automation/n8n");
-  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
-
-  it("ships the five workflows", () => {
-    expect(files.sort()).toEqual(["daily-digest.json", "discord-intake.json", "itch-scanner.json", "outreach-drafts.json", "reddit-monitor.json"]);
-  });
-
-  for (const f of files) {
-    it(`${f} is importable, wired, and holds no secrets`, () => {
-      const raw = readFileSync(path.join(dir, f), "utf8");
-      const wf = JSON.parse(raw);
-      const names = new Set<string>(wf.nodes.map((n: { name: string }) => n.name));
-      expect(names.size).toBe(wf.nodes.length);
-      for (const [from, conn] of Object.entries<{ main: { node: string }[][] }>(wf.connections)) {
-        expect(names.has(from), from).toBe(true);
-        for (const out of conn.main) for (const c of out) expect(names.has(c.node), c.node).toBe(true);
-      }
-      expect(wf.active).toBe(false);
-      // Credentials are referenced by name only; no tokens, keys, or webhook ids in the file.
-      expect(raw).not.toMatch(/sk-ant-|Bearer [A-Za-z0-9]{16,}|discord\.com\/api\/webhooks\/\d/);
-      for (const n of wf.nodes) for (const c of Object.values<{ id: string }>(n.credentials ?? {})) expect(c.id).toBe("");
-      // Nothing posts anywhere except AUXDROP, Anthropic (drafts) and your own Discord webhook.
-      const posts = wf.nodes.filter((n: { type: string; parameters: { method?: string } }) => n.type === "n8n-nodes-base.httpRequest" && n.parameters.method === "POST");
-      for (const n of posts) expect(n.parameters.url).toMatch(/siteUrl|discordWebhookUrl|api\.anthropic\.com/);
-      expect(raw).not.toMatch(/reddit\.com\/api\/(comment|submit|compose)|\/api\/v10\/(channels\/[^"]*\/messages"[^}]*"POST"|users\/@me\/channels)/);
-    });
-  }
 });

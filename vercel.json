@@ -2,5 +2,23 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build",
+  "crons": [
+    {
+      "path": "/api/cron/reddit",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/itch",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/cron/drafts",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/digest",
+      "schedule": "0 14 * * *"
+    }
+  ]
 }

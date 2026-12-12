@@ -31,8 +31,8 @@ export const RATE_LIMITS = {
   // Creator Pro analytics beacons: per visitor IP, plus one count per IP + metric + subject per 30 min.
   stats: { limit: 300, windowMs: 60 * 60 * 1000 },
   statsDedupe: { limit: 1, windowMs: 30 * 60 * 1000 },
-  // Marketing automation: n8n calls (per instance) and public opt-out requests per IP.
-  automation: { limit: 600, windowMs: 60 * 60 * 1000 },
+  // Lead jobs (Vercel Cron, per job per instance): a backstop if the secret leaks.
+  cron: { limit: 30, windowMs: 60 * 60 * 1000 },
   optOut: { limit: 5, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
