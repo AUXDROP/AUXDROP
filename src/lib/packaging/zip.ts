@@ -1,11 +1,13 @@
-import { createHash } from "node:crypto";
-
 /**
  * Streaming ZIP writer (stored entries, no compression: WAV barely
  * compresses, and storing keeps CPU and memory flat on a serverless
  * function). Each entry is fetched only when the stream reaches it, so at
  * most one file is in memory at a time. Supports archives under 4 GB
  * (AUXDROP caps a pack at 2 GB).
+ *
+ * No Node-only imports: the free Engine Packager runs this same writer in the
+ * browser. Hashes use Web Crypto (global in browsers and Node 22). The
+ * whole-archive hash for ?checksum=1 lives in stream-hash.ts (server).
  */
 
 const CRC_TABLE = (() => {
@@ -52,11 +54,16 @@ export interface ZipOptions {
    * Appends a SHA256SUMS.txt at this path listing the SHA-256 of every entry,
    * relative to the folder that holds it (`sha256sum -c SHA256SUMS.txt` from there).
    * Hashes are computed as each entry streams, so files are read once.
+   * A list writes one file per folder (several layouts in one archive), each
+   * covering only the entries under its own folder.
    */
-  checksumsPath?: string;
+  checksumsPath?: string | string[];
 }
 
-export const sha256Hex = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
+export async function sha256Hex(data: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** One line per entry in `sha256sum` format, paths relative to `dir`. */
 export function checksumLines(sums: { path: string; hash: string }[], dir: string): string {
@@ -70,10 +77,11 @@ export function zipStream(entries: ZipEntry[], opts: Date | ZipOptions = {}): Re
   const { time, date } = dosDateTime(o.now ?? ZIP_EPOCH);
   const sums: { path: string; hash: string }[] = [];
   const queue = [...entries];
-  if (o.checksumsPath) {
-    const at = o.checksumsPath;
+  const sumPaths = o.checksumsPath === undefined ? [] : Array.isArray(o.checksumsPath) ? o.checksumsPath : [o.checksumsPath];
+  for (const at of sumPaths) {
     const dir = at.includes("/") ? at.slice(0, at.lastIndexOf("/")) : "";
-    queue.push({ path: at, data: async () => enc.encode(checksumLines(sums, dir)) });
+    const under = (path: string) => !dir || path.startsWith(`${dir}/`);
+    queue.push({ path: at, data: async () => enc.encode(checksumLines(sums.filter((x) => under(x.path)), dir)) });
   }
   const central: Uint8Array[] = [];
   let offset = 0;
@@ -87,7 +95,7 @@ export function zipStream(entries: ZipEntry[], opts: Date | ZipOptions = {}): Re
         const name = enc.encode(e.path);
         const data = await e.data();
         const crc = crc32(data);
-        if (o.checksumsPath && e.path !== o.checksumsPath) sums.push({ path: e.path, hash: sha256Hex(data) });
+        if (sumPaths.length && !sumPaths.includes(e.path)) sums.push({ path: e.path, hash: await sha256Hex(data) });
         if (offset + data.length > 0xfffffff0) throw new Error("Archive too large");
 
         const local = new Uint8Array(30 + name.length);
@@ -159,16 +167,4 @@ export function readStoredZip(buf: Uint8Array): Map<string, Uint8Array> {
     at = start + size;
   }
   return out;
-}
-
-/** SHA-256 of a whole stream (the archive checksum), read once and discarded. */
-export async function sha256OfStream(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const h = createHash("sha256");
-  const reader = stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    h.update(value);
-  }
-  return h.digest("hex");
 }

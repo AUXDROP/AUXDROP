@@ -25,6 +25,12 @@ const paths: Record<NavIcon, React.ReactNode> = {
       <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
     </>
   ),
+  packager: (
+    <>
+      <path d="M12 3.5v9M8.5 9 12 12.5 15.5 9" />
+      <path d="M4 13.5v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+    </>
+  ),
   challenges: (
     <>
       <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />

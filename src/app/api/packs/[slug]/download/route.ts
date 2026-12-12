@@ -3,7 +3,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getSiteUrl } from "@/lib/env";
 import { limiter } from "@/lib/rate-limit";
 import { PACKAGE_TARGETS, buildLayout, type PackageTarget } from "@/lib/packaging/layouts";
-import { sha256OfStream, zipStream } from "@/lib/packaging/zip";
+import { zipStream } from "@/lib/packaging/zip";
+import { sha256OfStream } from "@/lib/packaging/stream-hash";
 import { loadPackDownload } from "@/lib/pack-files/download";
 
 export const dynamic = "force-dynamic";
