@@ -68,7 +68,8 @@ test.describe("selling packs (Stage 5)", () => {
     expect(zip.headers()["content-type"]).toBe("application/zip");
     const body = await zip.body();
     expect(body.subarray(0, 2).toString()).toBe("PK");
-    expect(body.includes(Buffer.from(".wav.meta"))).toBe(true);
+    // The Unity zip holds a .unitypackage (its structure is checked in unit tests).
+    expect(body.includes(Buffer.from(".unitypackage"))).toBe(true);
 
     await buyer.goto(packUrl, { waitUntil: "domcontentloaded" });
     await expect(buyer.getByTestId("owned-pack")).toBeVisible();

@@ -17,6 +17,7 @@ import { confirmPackFiles, editPackFile, preparePackFileUploads, removePackFile,
 import { putLocalObject } from "@/lib/publish/local-backend";
 import { loadPackDownload } from "@/lib/pack-files/download";
 import { buildLayout } from "@/lib/packaging/layouts";
+import { layoutZipEntries } from "@/lib/packaging/entries";
 import { readStoredZip, zipStream } from "@/lib/packaging/zip";
 import { createLocalCommerceStore } from "@/lib/commerce/local-store";
 import { createDemoGateway } from "@/lib/commerce/gateway";
@@ -138,9 +139,8 @@ describe("buy and download", () => {
     expect(dl.allowed).toBe(true);
     const layout = buildLayout("godot", { ...dl.pack, order: dl.order, siteUrl: SITE }, dl.files);
     const byId = new Map(dl.files.map((f) => [f.id, f]));
-    const enc = new TextEncoder();
     const chunks: Uint8Array[] = [];
-    const reader = zipStream(layout.entries.map((e) => ({ path: e.path, data: "text" in e ? async () => enc.encode(e.text) : () => dl.read(byId.get(e.fileId)!.storagePath) }))).getReader();
+    const reader = zipStream(layoutZipEntries(layout.entries, (id) => dl.read(byId.get(id)!.storagePath))).getReader();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;

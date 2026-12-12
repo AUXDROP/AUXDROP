@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getSiteUrl } from "@/lib/env";
 import { limiter } from "@/lib/rate-limit";
 import { PACKAGE_TARGETS, buildLayout, type PackageTarget } from "@/lib/packaging/layouts";
+import { layoutZipEntries } from "@/lib/packaging/entries";
 import { zipStream } from "@/lib/packaging/zip";
 import { sha256OfStream } from "@/lib/packaging/stream-hash";
 import { loadPackDownload } from "@/lib/pack-files/download";
@@ -14,7 +15,7 @@ export const maxDuration = 300;
 
 /**
  * Downloads for the pack's owner, admins, and buyers with a paid order:
- *   ?target=unity|unreal|godot|fmod|wwise|wav -> streamed .zip (engine layout)
+ *   ?target=unity|unreal|godot|fmod|wwise|wav -> streamed .zip (engine layout; Unity's holds a .unitypackage)
  *   ?file=<id> -> one WAV
  * The bucket is private; every request re-checks access.
  */
@@ -49,14 +50,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!(PACKAGE_TARGETS as readonly string[]).includes(target)) return new NextResponse("Unknown layout", { status: 400 });
   const layout = buildLayout(target as PackageTarget, { ...dl.pack, order: dl.order, siteUrl: getSiteUrl() }, dl.files);
   const byId = new Map(dl.files.map((f) => [f.id, f]));
-  const enc = new TextEncoder();
   // Deterministic archive (fixed timestamps) with a SHA256SUMS.txt of every entry inside.
   const build = () =>
     zipStream(
-      layout.entries.map((e) => ({
-        path: e.path,
-        data: "text" in e ? async () => enc.encode(e.text) : () => dl.read(byId.get(e.fileId)!.storagePath),
-      })),
+      layoutZipEntries(layout.entries, (id) => dl.read(byId.get(id)!.storagePath)),
       { checksumsPath: `${layout.root}/SHA256SUMS.txt` },
     );
   // ?checksum=1: the SHA-256 of the whole .zip this buyer gets for this layout (`sha256sum -c` format).

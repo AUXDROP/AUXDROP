@@ -2,6 +2,8 @@
 /** Free Engine Packager: browser zip reading, naming, validation, and the shared layout generators. */
 import { createHash } from "node:crypto";
 import { deflateRawSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
+import { readTar } from "@/lib/packaging/tar";
 import { describe, expect, it } from "vitest";
 import { makeWav } from "@/lib/validation/wav";
 import { md5Hex } from "@/lib/packaging/md5";
@@ -210,9 +212,12 @@ describe("buildPackagerZip", () => {
     const files = readStoredZip(await collect(out.stream));
     const paths = [...files.keys()];
 
-    // Unity layout with .meta files and UCS names.
-    expect(paths).toContain("MenuUIKit_Unity/Assets/AUXDROP/MenuUIKit/UI/UIClick_Confirm_JANEDOEAUDIO_MenuUiKit.wav");
-    expect(paths).toContain("MenuUIKit_Unity/Assets/AUXDROP/MenuUIKit/UI/UIClick_Confirm_JANEDOEAUDIO_MenuUiKit.wav.meta");
+    // Unity layout: a .unitypackage whose WAVs keep their UCS names, and the import sheet uses those names.
+    expect(paths).toContain("MenuUIKit_Unity/MenuUIKit.unitypackage");
+    const unityTar = readTar(gunzipSync(files.get("MenuUIKit_Unity/MenuUIKit.unitypackage")!));
+    const pathnames = [...unityTar].filter(([n]) => n.endsWith("/pathname")).map(([, d]) => dec.decode(d));
+    expect(pathnames).toContain("Assets/AUXDROP/MenuUIKit/UI/UIClick_Confirm_JANEDOEAUDIO_MenuUiKit.wav");
+    expect(dec.decode(files.get("MenuUIKit_Unity/metadata/auxdrop-pack-import.csv"))).toContain("UIClick_Confirm_JANEDOEAUDIO_MenuUiKit.wav");
     // Godot loop points come from the smpl chunk.
     const godotImport = paths.find((p) => p.startsWith("MenuUIKit_Godot/") && p.endsWith("MenuLoop.wav.import"))!;
     expect(dec.decode(files.get(godotImport))).toContain("edit/loop_end=4000");
@@ -241,7 +246,7 @@ describe("buildPackagerZip", () => {
 
     // The import sheet matches the uploaded WAV names and passes the pack metadata import.
     const sheet = dec.decode(files.get(`MenuUIKit_Unity/${IMPORT_SHEET}`));
-    const wavNames = paths.filter((p) => p.startsWith("MenuUIKit_Unity/") && p.endsWith(".wav")).map((p) => p.split("/").pop()!);
+    const wavNames = pathnames.filter((p) => p.endsWith(".wav")).map((p) => p.split("/").pop()!);
     const parsed = parseMetadataFile(sheet, "sheet.csv");
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;

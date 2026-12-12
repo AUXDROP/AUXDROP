@@ -17,6 +17,7 @@ import { putLocalObject } from "@/lib/publish/local-backend";
 import { createLocalPublishBackend } from "@/lib/publish/local-backend";
 import { loadPackDownload } from "@/lib/pack-files/download";
 import { buildLayout } from "@/lib/packaging/layouts";
+import { layoutZipEntries } from "@/lib/packaging/entries";
 import { readStoredZip, zipStream } from "@/lib/packaging/zip";
 import { sha256OfStream } from "@/lib/packaging/stream-hash";
 import { saveProfile } from "@/lib/profile/service";
@@ -74,10 +75,9 @@ async function zipFor(user: SessionUser, slug: string, target: "unity" | "wav") 
   const dl = (await loadPackDownload(user, slug))!;
   const layout = buildLayout(target, { ...dl.pack, order: dl.order, siteUrl: SITE }, dl.files);
   const byId = new Map(dl.files.map((f) => [f.id, f]));
-  const enc = new TextEncoder();
   const build = () =>
     zipStream(
-      layout.entries.map((e) => ({ path: e.path, data: "text" in e ? async () => enc.encode(e.text) : () => dl.read(byId.get(e.fileId)!.storagePath) })),
+      layoutZipEntries(layout.entries, (id) => dl.read(byId.get(id)!.storagePath)),
       { checksumsPath: `${layout.root}/SHA256SUMS.txt` },
     );
   const chunks: Uint8Array[] = [];
@@ -105,7 +105,7 @@ describe("SHA-256 checksums in engine zips", () => {
       expect(data, rel).toBeTruthy();
       expect(createHash("sha256").update(data!).digest("hex")).toBe(hash);
     }
-    expect(sums.some((l) => l.endsWith(".wav.meta"))).toBe(true);
+    expect(sums.some((l) => l.endsWith(".unitypackage"))).toBe(true);
     const b = await zipFor(me, pack.slug, "unity");
     expect(createHash("sha256").update(b.bytes).digest("hex")).toBe(createHash("sha256").update(a.bytes).digest("hex"));
     expect(await sha256OfStream(a.build())).toBe(createHash("sha256").update(a.bytes).digest("hex"));

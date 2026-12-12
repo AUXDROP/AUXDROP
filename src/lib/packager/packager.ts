@@ -9,7 +9,8 @@
  * without changes (the zip includes a metadata CSV the Files page imports).
  */
 import { LICENSE_TYPES, type LicenseType } from "../types";
-import { buildLayout, PACKAGE_LABELS, PACKAGE_TARGETS, pascalName, type LayoutFile, type LayoutPack, type PackageTarget } from "../packaging/layouts";
+import { buildLayout, layoutFileNames, PACKAGE_LABELS, PACKAGE_TARGETS, pascalName, type LayoutFile, type LayoutPack, type PackageTarget } from "../packaging/layouts";
+import { layoutZipEntries } from "../packaging/entries";
 import { zipStream, type ZipEntry } from "../packaging/zip";
 import { metadataTemplateCsv, parseMetadataFile, validateMetadataRows, type ImportError } from "../pack-files/metadata-import";
 import { probeWav, type WavInfo } from "../validation/wav";
@@ -184,7 +185,7 @@ export async function probeSource(src: SourceFile, sortOrder: number): Promise<{
 /** Rows as a pack import sheet, keyed by the file names the layouts write. */
 export function importSheet(pack: Pick<LayoutPack, "creatorUsername" | "slug">, rows: PackagerRow[], target: PackageTarget = "wav"): string {
   const layout = buildLayout(target, packagerPack({ title: pack.slug, creator: pack.creatorUsername, licenseType: "royalty_free_unlimited", licenseNotes: "" }, ""), rows);
-  const nameById = new Map(layout.entries.filter((e) => "fileId" in e).map((e) => [(e as { fileId: string }).fileId, e.path.split("/").pop()!]));
+  const nameById = layoutFileNames(layout.entries);
   return metadataTemplateCsv(
     rows.map((r) => ({
       originalName: nameById.get(r.id) ?? r.sourceName,
@@ -292,7 +293,7 @@ export function buildPackagerZip(
   for (const target of chosen) {
     const layout = buildLayout(target, pack, rows);
     roots.push(layout.root);
-    for (const e of layout.entries) entries.push({ path: e.path, data: "text" in e ? async () => enc.encode(e.text) : () => read(e.fileId) });
+    entries.push(...layoutZipEntries(layout.entries, read));
     entries.push({ path: `${layout.root}/${IMPORT_SHEET}`, data: async () => enc.encode(importSheet(pack, rows, target)) });
     sums.push(`${layout.root}/SHA256SUMS.txt`);
   }

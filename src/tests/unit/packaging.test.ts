@@ -126,7 +126,8 @@ describe("engine layouts", () => {
     for (const t of PACKAGE_TARGETS) {
       const { root, entries } = buildLayout(t, PACK, FILES);
       const paths = entries.map((e) => e.path);
-      expect(entries.filter((e) => "fileId" in e)).toHaveLength(3);
+      const wavs = t === "unity" ? (entries.find((e) => "unityPackage" in e) as { unityPackage: { asset?: object }[] }).unityPackage.filter((i) => i.asset && "fileId" in i.asset) : entries.filter((e) => "fileId" in e);
+      expect(wavs).toHaveLength(3);
       expect(paths).toContain(`${root}/README.txt`);
       expect(paths.every(safeZipPath)).toBe(true);
       expect(new Set(paths).size).toBe(paths.length);
@@ -140,26 +141,6 @@ describe("engine layouts", () => {
     }
   });
 
-  it("Unity: a .meta per WAV and per folder, stable GUIDs, streaming Vorbis for loops", () => {
-    const a = buildLayout("unity", PACK, FILES);
-    const b = buildLayout("unity", PACK, FILES);
-    const metas = a.entries.filter((e) => e.path.endsWith(".meta")) as { path: string; text: string }[];
-    expect(metas.map((m) => m.path)).toEqual(
-      expect.arrayContaining([
-        "NeonUIKit_Unity/Assets/AUXDROP.meta",
-        "NeonUIKit_Unity/Assets/AUXDROP/NeonUIKit.meta",
-        "NeonUIKit_Unity/Assets/AUXDROP/NeonUIKit/Ambience/HumLoop.wav.meta",
-      ]),
-    );
-    expect(a).toEqual(b);
-    const guids = metas.map((m) => /guid: ([0-9a-f]{32})/.exec(m.text)![1]);
-    expect(new Set(guids).size).toBe(guids.length);
-    const loopMeta = metas.find((m) => m.path.endsWith("HumLoop.wav.meta"))!.text;
-    expect(loopMeta).toMatch(/loadType: 2/);
-    expect(loopMeta).toMatch(/compressionFormat: 1/);
-    expect(metas.find((m) => m.path.includes("UIClick_ConfirmBeep_FOLEYFORM_NeonUiKit.wav.meta"))!.text).toMatch(/loadType: 0/);
-  });
-
   it("Godot: .import files carry loop mode and loop points", () => {
     const { entries } = buildLayout("godot", PACK, FILES);
     const imp = entries.find((e) => e.path.endsWith("HumLoop.wav.import")) as { text: string };
@@ -169,10 +150,9 @@ describe("engine layouts", () => {
     expect(imp.text).toContain("edit/loop_end=96000");
   });
 
-  it("Unreal, FMOD, and Wwise get their import helpers", () => {
+  it("Unreal, FMOD, and Wwise keep their import-script routes", () => {
     const ue = buildLayout("unreal", PACK, FILES).entries.map((e) => e.path);
     expect(ue).toContain("NeonUIKit_Unreal/Scripts/auxdrop_unreal_import.py");
-    expect(ue).toContain("NeonUIKit_Unreal/Content/Audio/NeonUIKit/AUXDROP_Sounds.csv");
     const fm = buildLayout("fmod", PACK, FILES).entries.find((e) => e.path.endsWith("auxdrop_fmod_import.js")) as { text: string };
     expect(fm.text).toContain("studio.project.importAudioFile");
     const ww = buildLayout("wwise", PACK, FILES).entries.find((e) => e.path.endsWith(".tsv")) as { text: string };

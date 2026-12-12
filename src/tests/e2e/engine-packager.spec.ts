@@ -39,7 +39,7 @@ test.describe("free Engine Packager", () => {
     expect(download.suggestedFilename()).toBe("MenuKit_WAV-Unity-Godot.zip");
     const files = readStoredZip(new Uint8Array(await readFile((await download.path())!)));
     const paths = [...files.keys()];
-    expect(paths).toContain("MenuKit_Unity/Assets/AUXDROP/MenuKit/UIClick_Confirm_JANEDOE_MenuKit.wav.meta");
+    expect(paths).toContain("MenuKit_Unity/MenuKit.unitypackage");
     expect(paths).toContain("MenuKit_Godot/audio/menu_kit/DOORWood_DoorOpen02_JANEDOE_MenuKit.wav.import");
     expect(paths).toContain("MenuKit_WAV/metadata/auxdrop-pack-import.csv");
     expect(paths.filter((p) => p.endsWith("SHA256SUMS.txt"))).toHaveLength(3);
