@@ -23,7 +23,8 @@ export function createEmailNotifier(): CommissionNotifier {
       await sendWithResend(apiKey, {
         from: process.env.INQUIRY_EMAIL_FROM?.trim() || DEFAULT_FROM,
         to,
-        replyTo: replyTo ?? to,
+        // No Reply-To for status updates: replies would otherwise go back to the recipient.
+        replyTo,
         subject: subject.slice(0, 200),
         text,
       });

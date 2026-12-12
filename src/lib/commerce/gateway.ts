@@ -88,6 +88,15 @@ export function createStripeGateway(secretKey: string, prices: { month: string |
       const p = await call<{ url: string }>("POST", "billing_portal/sessions", { customer: customerId, return_url: returnUrl });
       return p.url;
     },
+    async refund(paymentIntentId) {
+      // Destination charge: take back the creator's transfer and AUXDROP's fee too.
+      await call(
+        "POST",
+        "refunds",
+        { payment_intent: paymentIntentId, reverse_transfer: true, refund_application_fee: true, metadata: { auxdrop_reason: "duplicate_or_stale_payment" } },
+        `refund-${paymentIntentId}`,
+      );
+    },
   };
 }
 
@@ -119,6 +128,7 @@ export function createDemoGateway(): PaymentGateway {
     async billingPortal(_c, returnUrl) {
       return returnUrl;
     },
+    async refund() {},
   };
 }
 
@@ -132,6 +142,7 @@ const OFF: PaymentGateway = {
   createCheckout: () => Promise.reject(new Error("Payments are not configured")),
   createProCheckout: () => Promise.reject(new Error("Payments are not configured")),
   billingPortal: () => Promise.reject(new Error("Payments are not configured")),
+  refund: () => Promise.reject(new Error("Payments are not configured")),
 };
 
 /**

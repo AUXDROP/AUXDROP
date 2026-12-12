@@ -267,4 +267,22 @@ describe("Resend email", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await sendWithResend("k", { from: "a", to: "b@x.com", replyTo: "c@x.com", subject: "s", text: "t" }, fetchImpl as unknown as typeof fetch)).toBe("failed");
   });
+
+  it("an unverified sending domain or a network timeout is a 'failed' status, not a crash", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const unverified = vi.fn(async () => new Response(JSON.stringify({ statusCode: 403, message: "The auxdrop.com domain is not verified" }), { status: 403 }));
+    const mail = { from: "AUXDROP <inquiries@auxdrop.com>", to: "b@x.com", replyTo: "c@x.com", subject: "s", text: "t" };
+    expect(await sendWithResend("k", mail, unverified as unknown as typeof fetch)).toBe("failed");
+    const down = vi.fn(async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    expect(await sendWithResend("k", mail, down as unknown as typeof fetch)).toBe("failed");
+  });
+
+  it("leaves Reply-To out when there's no one to reply to", async () => {
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
+    await sendWithResend("k", { from: "a", to: "b@x.com", subject: "s", text: "t" }, fetchImpl as unknown as typeof fetch);
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).not.toHaveProperty("reply_to");
+  });
 });

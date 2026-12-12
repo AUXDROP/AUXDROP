@@ -25,6 +25,7 @@ const SITE = "https://auxdrop.com";
 
 function recordingGateway(mode: PaymentGateway["mode"] = "stripe") {
   const checkouts: CheckoutRequest[] = [];
+  const refunds: string[] = [];
   const gw: PaymentGateway = {
     mode,
     proIntervals: ["month", "year"],
@@ -38,8 +39,11 @@ function recordingGateway(mode: PaymentGateway["mode"] = "stripe") {
     },
     createProCheckout: async () => ({ url: "https://checkout.stripe.com/c/pay/sub" }),
     billingPortal: async () => "https://billing.stripe.com/p/x",
+    refund: async (pi) => {
+      refunds.push(pi);
+    },
   };
-  return { gw, checkouts };
+  return { gw, checkouts, refunds };
 }
 
 function seedPack(opts: { priceCents: number | null; files?: number; creatorId?: string }) {
@@ -185,6 +189,21 @@ describe("Stripe client", () => {
     expect(p.get("line_items[0][price_data][unit_amount]")).toBe("1200");
     expect(p.get("metadata[order_id]")).toBe("ord-1");
   });
+
+  it("refunds reverse the creator's transfer and AUXDROP's fee, once per payment", async () => {
+    const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body), headers: init.headers as Record<string, string> });
+      return new Response(JSON.stringify({ id: "re_1" }), { status: 200 });
+    });
+    await createStripeGateway("sk_test_x", { month: null, year: null }).refund("pi_9");
+    const p = new URLSearchParams(calls[0]!.body);
+    expect(calls[0]!.url).toBe("https://api.stripe.com/v1/refunds");
+    expect(calls[0]!.headers["Idempotency-Key"]).toBe("refund-pi_9");
+    expect(p.get("payment_intent")).toBe("pi_9");
+    expect(p.get("reverse_transfer")).toBe("true");
+    expect(p.get("refund_application_fee")).toBe("true");
+  });
 });
 
 describe("pack checkout", () => {
@@ -286,7 +305,7 @@ describe("webhooks", () => {
   it("subscriptions turn Creator Pro on and off", async () => {
     const store = createLocalCommerceStore();
     const uid = randomUUID();
-    await handleStripeEvent(store, ev("checkout.session.completed", { mode: "subscription", customer: "cus_1", subscription: "sub_1", metadata: { auxdrop_user_id: uid } }));
+    await handleStripeEvent(store, ev("checkout.session.completed", { mode: "subscription", payment_status: "paid", customer: "cus_1", subscription: "sub_1", metadata: { auxdrop_user_id: uid } }));
     expect(isLocalPro(uid)).toBe(true);
     await handleStripeEvent(store, ev("customer.subscription.updated", { id: "sub_1", customer: "cus_1", status: "past_due", current_period_end: 1_800_000_000 }));
     expect(isLocalPro(uid)).toBe(false);
@@ -314,6 +333,136 @@ describe("webhooks", () => {
     await handleStripeEvent(store, ev("checkout.session.completed", { mode: "payment", payment_status: "paid", payment_intent: "pi_c", metadata: { order_id: order.id } }));
     expect(localStore().commissions.get(id)).toMatchObject({ status: "active" });
     expect(localStore().commissions.get(id)!.paidAt).toBeTruthy();
+  });
+});
+
+describe("payments that can't be honoured (audit fixes)", () => {
+  const ev = (type: string, object: Record<string, unknown>) => ({ id: `evt_${randomUUID()}`, type, data: { object } });
+  const paidEv = (orderId: string, pi: string) =>
+    ev("checkout.session.completed", { mode: "payment", payment_status: "paid", payment_intent: pi, metadata: { order_id: orderId } });
+
+  it("a second paid checkout for a pack the buyer already owns is refunded, and replays don't refund twice", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, refunds } = recordingGateway();
+    const p = seedPack({ priceCents: 1500 });
+    ready(p.creatorId);
+    const buyer = { id: randomUUID(), email: "b@x.io" };
+    // Two tabs: both start Checkout before either is paid.
+    await startPackCheckout(store, gw, buyer, p.slug, SITE);
+    await startPackCheckout(store, gw, buyer, p.slug, SITE);
+    const [first, second] = [...localStore().orders.values()];
+    const refund = gw.refund.bind(gw);
+    await handleStripeEvent(store, paidEv(first!.id, "pi_a"), refund);
+    await handleStripeEvent(store, paidEv(second!.id, "pi_b"), refund);
+    expect(first!.status).toBe("paid");
+    expect(second).toMatchObject({ status: "refunded", paymentIntentId: "pi_b" });
+    expect(refunds).toEqual(["pi_b"]);
+    await handleStripeEvent(store, paidEv(second!.id, "pi_b"), refund);
+    expect(refunds).toEqual(["pi_b"]);
+    // Stripe's own charge.refunded for that payment leaves the first order alone.
+    await handleStripeEvent(store, ev("charge.refunded", { payment_intent: "pi_b", refunded: true }), refund);
+    expect(first!.status).toBe("paid");
+  });
+
+  function quoted(quoteCents = 45000) {
+    const studio = randomUUID();
+    const creator = randomUUID();
+    ready(creator);
+    const id = randomUUID();
+    localStore().commissions.set(id, {
+      id, studioId: studio, creatorId: creator, sourcePackId: null, title: "UI set", brief: "x".repeat(30), studioName: null, projectUrl: null,
+      budgetMinCents: null, budgetMaxCents: null, deadline: null, status: "quoted", quoteCents, quoteNote: "", quoteDue: null,
+      paymentMode: "auxdrop", paidAt: null, deliveryNote: "", deliveryUrl: null, createdAt: "", updatedAt: "", messages: [],
+    });
+    return { id, studio: { id: studio, email: "s@x.io" } };
+  }
+
+  it("a commission paid twice keeps one payment and refunds the other", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, refunds } = recordingGateway();
+    const c = quoted();
+    await startCommissionCheckout(store, gw, c.studio, c.id, SITE);
+    await startCommissionCheckout(store, gw, c.studio, c.id, SITE);
+    const [a, b] = [...localStore().orders.values()];
+    await handleStripeEvent(store, paidEv(a!.id, "pi_1"), gw.refund);
+    await handleStripeEvent(store, paidEv(b!.id, "pi_2"), gw.refund);
+    expect(localStore().commissions.get(c.id)!.status).toBe("active");
+    expect(a!.status).toBe("paid");
+    expect(b!.status).toBe("refunded");
+    expect(refunds).toEqual(["pi_2"]);
+  });
+
+  it("paying after the studio cancelled, or after the creator changed the price, is refunded", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, refunds } = recordingGateway();
+    const c1 = quoted();
+    await startCommissionCheckout(store, gw, c1.studio, c1.id, SITE);
+    localStore().commissions.get(c1.id)!.status = "cancelled";
+    const o1 = [...localStore().orders.values()].at(-1)!;
+    await handleStripeEvent(store, paidEv(o1.id, "pi_x"), gw.refund);
+    expect(localStore().commissions.get(c1.id)!.status).toBe("cancelled");
+    expect(o1.status).toBe("refunded");
+
+    const c2 = quoted(45000);
+    await startCommissionCheckout(store, gw, c2.studio, c2.id, SITE);
+    localStore().commissions.get(c2.id)!.quoteCents = 90000; // re-quoted while Checkout was open
+    const o2 = [...localStore().orders.values()].at(-1)!;
+    await handleStripeEvent(store, paidEv(o2.id, "pi_y"), gw.refund);
+    expect(localStore().commissions.get(c2.id)!.status).toBe("quoted");
+    expect(o2.status).toBe("refunded");
+    expect(refunds).toEqual(["pi_x", "pi_y"]);
+  });
+
+  it("if the refund call fails, the event fails so Stripe's retry refunds it", async () => {
+    const store = createLocalCommerceStore();
+    const { gw } = recordingGateway();
+    const c = quoted();
+    await startCommissionCheckout(store, gw, c.studio, c.id, SITE);
+    localStore().commissions.get(c.id)!.status = "declined";
+    const o = [...localStore().orders.values()].at(-1)!;
+    const flaky = vi.fn().mockRejectedValueOnce(new Error("Stripe down")).mockResolvedValue(undefined);
+    await expect(handleStripeEvent(store, paidEv(o.id, "pi_z"), flaky)).rejects.toThrow("Stripe down");
+    expect(o.status).toBe("pending");
+    await handleStripeEvent(store, paidEv(o.id, "pi_z"), flaky);
+    expect(o.status).toBe("refunded");
+    expect(flaky).toHaveBeenCalledTimes(2);
+  });
+
+  it("if Stripe refuses to start Checkout (creator's onboarding lapsed), no pending order is left and the buyer gets a clear message", async () => {
+    const store = createLocalCommerceStore();
+    const { gw } = recordingGateway();
+    gw.createCheckout = async () => {
+      throw new Error("Your destination account needs to have at least one of the following capabilities enabled: transfers");
+    };
+    gw.retrieveAccount = async () => ({ chargesEnabled: false, payoutsEnabled: false, detailsSubmitted: true });
+    const p = seedPack({ priceCents: 1500 });
+    ready(p.creatorId);
+    const res = await startPackCheckout(store, gw, { id: randomUUID(), email: "b@x.io" }, p.slug, SITE);
+    expect(res).toEqual({ ok: false, error: "The creator hasn't finished setting up payouts yet." });
+    expect([...localStore().orders.values()][0]!.status).toBe("failed");
+    expect(localStore().payouts.get(p.creatorId)!.chargesEnabled).toBe(false);
+  });
+
+  it("a late checkout event doesn't switch a cancelled Pro subscription back on", async () => {
+    const store = createLocalCommerceStore();
+    const uid = randomUUID();
+    const done = ev("checkout.session.completed", { mode: "subscription", payment_status: "paid", customer: "cus_1", subscription: "sub_1", metadata: { auxdrop_user_id: uid } });
+    await handleStripeEvent(store, done);
+    await handleStripeEvent(store, ev("customer.subscription.deleted", { id: "sub_1", customer: "cus_1", status: "canceled" }));
+    await handleStripeEvent(store, done); // Stripe retried the old event
+    expect(isLocalPro(uid)).toBe(false);
+  });
+
+  it("an old subscription ending doesn't cancel a newer live one", async () => {
+    const store = createLocalCommerceStore();
+    const uid = randomUUID();
+    await handleStripeEvent(store, ev("customer.subscription.updated", { id: "sub_old", customer: "cus_1", status: "past_due", metadata: { auxdrop_user_id: uid } }));
+    await handleStripeEvent(store, ev("customer.subscription.created", { id: "sub_new", customer: "cus_1", status: "active", metadata: { auxdrop_user_id: uid } }));
+    expect(isLocalPro(uid)).toBe(true);
+    await handleStripeEvent(store, ev("customer.subscription.deleted", { id: "sub_old", customer: "cus_1", status: "canceled", metadata: { auxdrop_user_id: uid } }));
+    expect(isLocalPro(uid)).toBe(true);
+    await handleStripeEvent(store, ev("customer.subscription.deleted", { id: "sub_new", customer: "cus_1", status: "canceled", metadata: { auxdrop_user_id: uid } }));
+    expect(isLocalPro(uid)).toBe(false);
   });
 });
 
