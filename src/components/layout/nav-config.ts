@@ -16,6 +16,7 @@ export const NAV_ITEMS = [
 /** Secondary links under the sections (rail on desktop, footer on phones). */
 export const INFO_LINKS = [
   { href: "/studios", label: "For studios", icon: "studios" },
+  { href: "/tools/engine-packager", label: "Free packager", icon: "packager" },
   { href: "/about", label: "About", icon: "about" },
   { href: "/help", label: "Help", icon: "help" },
 ] as const;
