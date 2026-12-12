@@ -38,8 +38,9 @@ interface PackRow {
   description: string;
   category: string;
   cover_image_path: string;
-  store_url: string;
+  store_url: string | null;
   price_label: string | null;
+  price_cents?: number | null;
   license_type: string;
   license_notes: string;
   ai_disclosure: AiDisclosure;
@@ -68,6 +69,7 @@ function rowToSummary(r: PackRow): PackListItem & { itemIds: string[]; coverImag
     coverImagePath: r.cover_image_path,
     storeUrl: r.store_url,
     priceLabel: r.price_label,
+    priceCents: r.price_cents ?? null,
     licenseType: (LICENSE_TYPES as readonly string[]).includes(r.license_type) ? (r.license_type as LicenseType) : "custom",
     licenseNotes: r.license_notes,
     aiDisclosure: r.ai_disclosure,

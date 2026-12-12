@@ -270,10 +270,10 @@ export function PackForm({ projects, initial }: { projects: PackFormProject[]; i
       <section className={section} aria-labelledby="pk-store">
         <div>
           <h2 id="pk-store" className="font-display text-lg font-semibold">Where to get it</h2>
-          <p className="text-sm text-ax-silver">AUXDROP links to your own store (itch.io, Gumroad, your site). Checkout and downloads happen there.</p>
+          <p className="text-sm text-ax-silver">Link your own store (itch.io, Gumroad, your site), sell on AUXDROP with hosted files and engine layouts (set that up after saving, under Files &amp; pricing), or both.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
-          <Field id="pk-url" label="Store link (https)" error={err("storeUrl")}>
+          <Field id="pk-url" label={<>Store link (https) <span className="text-ax-muted">(optional)</span></>} error={err("storeUrl")}>
             <input id="pk-url" type="url" inputMode="url" placeholder="https://yourname.itch.io/pack" value={v.storeUrl} onChange={(e) => set("storeUrl", e.target.value)} maxLength={500} className={inputClass} aria-invalid={!!err("storeUrl")} data-testid="pack-store-url" />
           </Field>
           <Field id="pk-price" label={<>Price label <span className="text-ax-muted">(optional)</span></>} hint="As shown on your store, e.g. $12." error={err("priceLabel")}>

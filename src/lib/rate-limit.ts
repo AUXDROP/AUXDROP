@@ -19,6 +19,12 @@ export const RATE_LIMITS = {
   auth: { limit: 10, windowMs: 10 * 60 * 1000 },
   pack: { limit: 10, windowMs: 60 * 60 * 1000 },
   inquiry: { limit: 10, windowMs: 24 * 60 * 60 * 1000 },
+  // Stage 5
+  packFiles: { limit: 30, windowMs: 60 * 60 * 1000 },
+  checkout: { limit: 20, windowMs: 60 * 60 * 1000 },
+  download: { limit: 60, windowMs: 60 * 60 * 1000 },
+  commission: { limit: 5, windowMs: 24 * 60 * 60 * 1000 },
+  commissionMessage: { limit: 60, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 export interface RateLimitResult {
@@ -57,14 +63,9 @@ type G = typeof globalThis & { [KEY]?: Record<keyof typeof RATE_LIMITS, ReturnTy
 export function limiter(name: keyof typeof RATE_LIMITS) {
   const g = globalThis as G;
   // A dev server that started before a limiter was added keeps its old set across hot reloads.
-  if (g[KEY] && !g[KEY].inquiry) g[KEY] = undefined;
-  g[KEY] ??= {
-    upload: createRateLimiter(RATE_LIMITS.upload),
-    submission: createRateLimiter(RATE_LIMITS.submission),
-    report: createRateLimiter(RATE_LIMITS.report),
-    auth: createRateLimiter(RATE_LIMITS.auth),
-    pack: createRateLimiter(RATE_LIMITS.pack),
-    inquiry: createRateLimiter(RATE_LIMITS.inquiry),
-  };
+  if (g[KEY] && !g[KEY].commissionMessage) g[KEY] = undefined;
+  g[KEY] ??= Object.fromEntries(
+    Object.entries(RATE_LIMITS).map(([k, rule]) => [k, createRateLimiter(rule)]),
+  ) as Record<keyof typeof RATE_LIMITS, ReturnType<typeof createRateLimiter>>;
   return g[KEY][name];
 }

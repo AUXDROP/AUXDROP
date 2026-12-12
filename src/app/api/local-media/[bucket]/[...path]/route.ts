@@ -11,6 +11,8 @@ export async function GET(
 ) {
   if (getBackendMode() !== "local") return new NextResponse("Not found", { status: 404 });
   const { bucket, path } = await params;
+  // pack-files is private (like the Supabase bucket): downloads go through /api/packs/[slug]/download.
+  if (bucket === "pack-files") return new NextResponse("Not found", { status: 404 });
   const obj = localStore().objects.get(objectKey(bucket, path.map(decodeURIComponent).join("/")));
   if (!obj) return new NextResponse("Not found", { status: 404 });
 

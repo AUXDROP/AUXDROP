@@ -106,10 +106,11 @@ export default async function StudiosPage() {
           </li>
           <li className={card}>
             <span className="tabular font-display text-2xl font-bold text-ax-signal">3</span>
-            <p className="font-semibold">Contact the creator</p>
+            <p className="font-semibold">Buy, or hire through Scout Desk</p>
             <p className="text-sm text-ax-silver">
-              Sign in and send an inquiry. It reaches the creator by email and they reply to yours. Their address stays private until they
-              answer.
+              Buy packs on AUXDROP and download WAV folders or Unity, Unreal, Godot, FMOD, and Wwise layouts. For custom work, press{" "}
+              <span className="text-ax-white">Hire for custom audio</span> on an open-to-work creator: send a brief, get a quote, pay by card
+              on AUXDROP or directly, and track delivery in Scout Desk. Creators&apos; email addresses stay private.
             </p>
           </li>
         </ol>

@@ -38,6 +38,11 @@ const nextConfig: NextConfig = {
     remotePatterns: supabaseHost
       ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }]
       : [],
+    // The Playwright build (AUXDROP_LOCAL_DEMO=1, never set on Vercel) serves images as-is.
+    // On busy CI runners Next's built-in optimizer sometimes never answers one image
+    // size, and because it shares one in-flight job per image, every later page that
+    // needs that size never fires "load". Vercel production uses its own optimizer.
+    unoptimized: process.env.AUXDROP_LOCAL_DEMO === "1",
   },
 };
 

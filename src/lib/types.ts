@@ -294,8 +294,11 @@ export interface PackSummary {
   summary: string;
   category: ProjectCategory;
   coverImageUrl: string;
-  storeUrl: string;
+  /** Creator's own store (https), or null when the pack is only sold on AUXDROP. */
+  storeUrl: string | null;
   priceLabel: string | null;
+  /** AUXDROP price in US cents: null = not sold here, 0 = free download. */
+  priceCents: number | null;
   licenseType: LicenseType;
   aiDisclosure: AiDisclosure;
   fileCount: number | null;
@@ -352,4 +355,126 @@ export interface Inquiry {
   sender: { id: string; username: string; displayName: string };
   recipient: { id: string; username: string; displayName: string };
   pack: { slug: string; title: string } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 5: selling on AUXDROP (hosted files, orders, payouts, Pro, Scout Desk)
+// ---------------------------------------------------------------------------
+
+/** A hosted WAV in a pack (public facts; the bucket itself is private). */
+export interface PackFile {
+  id: string;
+  packId: string;
+  originalName: string;
+  displayName: string;
+  /** Sub-folder inside the pack ("" = pack root). */
+  folder: string;
+  /** UCS category id (e.g. "UIClick"), used for UCS file names. */
+  ucsCatId: string | null;
+  fileSizeBytes: number;
+  durationSeconds: number;
+  sampleRateHz: number;
+  bitDepth: number;
+  channels: number;
+  loopable: boolean;
+  /** Loop points in samples, read from the WAV's smpl chunk. */
+  loopStartSample: number | null;
+  loopEndSample: number | null;
+  sortOrder: number;
+}
+
+export interface PackSale {
+  priceCents: number | null;
+  fileCount: number;
+  totalBytes: number;
+  loopCount: number;
+  /** The creator's Stripe account can take payments. */
+  sellerReady: boolean;
+  feeBps: number;
+}
+
+export type OrderStatus = "pending" | "paid" | "refunded" | "failed" | "expired";
+export type OrderKind = "pack" | "commission";
+
+export interface Order {
+  id: string;
+  kind: OrderKind;
+  title: string;
+  amountCents: number;
+  feeBps: number;
+  platformFeeCents: number;
+  creatorPayoutCents: number;
+  status: OrderStatus;
+  /** Buyer only. */
+  licenseKey: string;
+  createdAt: string;
+  paidAt: string | null;
+  pack: { id: string; slug: string; title: string } | null;
+  commissionId: string | null;
+  buyer: { username: string; displayName: string } | null;
+  creator: { username: string; displayName: string } | null;
+}
+
+export interface PayoutStatus {
+  connected: boolean;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+}
+
+export type PlanStatus = "active" | "trialing" | "past_due" | "canceled" | "inactive";
+export interface CreatorPlan {
+  plan: "free" | "pro";
+  status: PlanStatus;
+  currentPeriodEnd: string | null;
+  isPro: boolean;
+  hasBillingAccount: boolean;
+}
+
+export const COMMISSION_STATUSES = ["requested", "quoted", "active", "delivered", "completed", "declined", "cancelled"] as const;
+export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
+export const COMMISSION_STATUS_LABELS: Record<CommissionStatus, string> = {
+  requested: "Requested",
+  quoted: "Quoted",
+  active: "In progress",
+  delivered: "Delivered",
+  completed: "Completed",
+  declined: "Declined",
+  cancelled: "Cancelled",
+};
+export const COMMISSION_ACTIONS = ["quote", "decline", "cancel", "accept", "deliver", "request_changes", "complete"] as const;
+export type CommissionAction = (typeof COMMISSION_ACTIONS)[number];
+export type PaymentMode = "auxdrop" | "direct";
+
+export interface CommissionMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface Commission {
+  id: string;
+  studio: { id: string; username: string; displayName: string };
+  creator: { id: string; username: string; displayName: string };
+  sourcePack: { slug: string; title: string } | null;
+  title: string;
+  brief: string;
+  studioName: string | null;
+  projectUrl: string | null;
+  budgetMinCents: number | null;
+  budgetMaxCents: number | null;
+  deadline: string | null;
+  status: CommissionStatus;
+  quoteCents: number | null;
+  quoteNote: string;
+  quoteDue: string | null;
+  paymentMode: PaymentMode | null;
+  paidAt: string | null;
+  deliveryNote: string;
+  deliveryUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages: CommissionMessage[];
 }

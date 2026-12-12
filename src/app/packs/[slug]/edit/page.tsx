@@ -29,7 +29,7 @@ export default async function EditPackPage({ params }: { params: Params }) {
     summary: pack.summary,
     description: pack.description,
     category: pack.category,
-    storeUrl: pack.storeUrl,
+    storeUrl: pack.storeUrl ?? "",
     priceLabel: pack.priceLabel ?? "",
     licenseType: pack.licenseType,
     licenseNotes: pack.licenseNotes,

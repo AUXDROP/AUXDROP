@@ -1,3 +1,4 @@
+import { formatUsd } from "@/lib/commerce/fees";
 import Image from "next/image";
 import Link from "next/link";
 import { CATEGORY_LABELS, type PackSummary } from "@/lib/types";
@@ -60,8 +61,14 @@ export function PackCard({ pack, priority = false }: { pack: PackSummary & { cre
         <EngineLabels labels={pack.deliverables} compact />
         <div className="mt-auto flex items-center gap-2 pt-1 text-xs text-ax-muted">
           <span className="truncate">
-            {pack.priceLabel ? <span className="text-ax-white">{pack.priceLabel}</span> : null}
-            {pack.priceLabel ? " · " : ""}on {storeName(pack.storeUrl)}
+            {pack.priceCents !== null ? (
+              <span className="tabular text-ax-white" data-testid="pack-card-price">{formatUsd(pack.priceCents)} on AUXDROP</span>
+            ) : (
+              <>
+                {pack.priceLabel ? <span className="text-ax-white">{pack.priceLabel}</span> : null}
+                {pack.storeUrl ? `${pack.priceLabel ? " · " : ""}on ${storeName(pack.storeUrl)}` : ""}
+              </>
+            )}
           </span>
           <AiBadge value={pack.aiDisclosure} className="ml-auto shrink-0" />
         </div>

@@ -1,0 +1,340 @@
+// @vitest-environment node
+/**
+ * Stage 5 money rules: fee split, price limits, Stripe request encoding,
+ * webhook signatures, checkout rules (with a recording gateway), and webhook
+ * handling. Runs on the in-memory commerce store.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { dollarsToCents, feeBpsFor, formatUsd, isValidPackPrice, splitAmount } from "@/lib/commerce/fees";
+import { encodeForm, signStripePayload, verifyStripeSignature } from "@/lib/commerce/stripe";
+import {
+  connectPayouts,
+  handleStripeEvent,
+  startCommissionCheckout,
+  startPackCheckout,
+  startProCheckout,
+  type CheckoutRequest,
+  type PaymentGateway,
+} from "@/lib/commerce/service";
+import { createLocalCommerceStore, isLocalPro } from "@/lib/commerce/local-store";
+import { createStripeGateway } from "@/lib/commerce/gateway";
+import { localStore, resetLocalStore } from "@/lib/local/store";
+
+const SITE = "https://auxdrop.com";
+
+function recordingGateway(mode: PaymentGateway["mode"] = "stripe") {
+  const checkouts: CheckoutRequest[] = [];
+  const gw: PaymentGateway = {
+    mode,
+    proIntervals: ["month", "year"],
+    createConnectedAccount: async () => "acct_test123",
+    onboardingLink: async () => "https://connect.stripe.com/setup/x",
+    retrieveAccount: async () => ({ chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true }),
+    dashboardLink: async () => "https://connect.stripe.com/express/x",
+    createCheckout: async (r) => {
+      checkouts.push(r);
+      return { id: `cs_test_${checkouts.length}`, url: `https://checkout.stripe.com/c/pay/cs_test_${checkouts.length}` };
+    },
+    createProCheckout: async () => ({ url: "https://checkout.stripe.com/c/pay/sub" }),
+    billingPortal: async () => "https://billing.stripe.com/p/x",
+  };
+  return { gw, checkouts };
+}
+
+function seedPack(opts: { priceCents: number | null; files?: number; creatorId?: string }) {
+  const s = localStore();
+  const creatorId = opts.creatorId ?? randomUUID();
+  const id = randomUUID();
+  const slug = `pack-${id.slice(0, 6)}`;
+  s.packs.set(id, {
+    id,
+    creatorId,
+    slug,
+    title: "Blaster Kit",
+    summary: "",
+    description: "",
+    category: "sfx",
+    coverImagePath: `${creatorId}/c.png`,
+    storeUrl: null,
+    priceLabel: null,
+    priceCents: opts.priceCents,
+    licenseType: "royalty_free_unlimited",
+    licenseNotes: "",
+    aiDisclosure: "Human-Performed",
+    fileCount: null,
+    fileFormats: [],
+    sampleRateHz: null,
+    bitDepth: null,
+    loopable: null,
+    ucsNamed: false,
+    itemIds: [],
+    deliverables: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  for (let i = 0; i < (opts.files ?? 1); i++) {
+    const fid = randomUUID();
+    s.packFiles.set(fid, {
+      id: fid,
+      packId: id,
+      creatorId,
+      storagePath: `${creatorId}/${id}/${fid}.wav`,
+      originalName: `f${i}.wav`,
+      displayName: `F${i}`,
+      folder: "",
+      ucsCatId: null,
+      fileSizeBytes: 1000,
+      durationSeconds: 1,
+      sampleRateHz: 48000,
+      bitDepth: 24,
+      channels: 2,
+      loopable: false,
+      loopStartSample: null,
+      loopEndSample: null,
+      sortOrder: i,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  return { id, slug, creatorId };
+}
+
+const ready = (uid: string) => localStore().payouts.set(uid, { stripeAccountId: "acct_ready1", chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true });
+
+beforeEach(() => resetLocalStore());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("fees and prices", () => {
+  it("splits 10% standard and 5% Creator Pro, fee rounded to the cent, parts add up", () => {
+    expect(feeBpsFor(false)).toBe(1000);
+    expect(feeBpsFor(true)).toBe(500);
+    expect(splitAmount(1200, 1000)).toEqual({ platformFeeCents: 120, creatorPayoutCents: 1080 });
+    expect(splitAmount(1200, 500)).toEqual({ platformFeeCents: 60, creatorPayoutCents: 1140 });
+    expect(splitAmount(999, 1000)).toEqual({ platformFeeCents: 100, creatorPayoutCents: 899 });
+    expect(splitAmount(0, 1000)).toEqual({ platformFeeCents: 0, creatorPayoutCents: 0 });
+    for (const n of [101, 333, 4999, 100000]) {
+      const s = splitAmount(n, 1000);
+      expect(s.platformFeeCents + s.creatorPayoutCents).toBe(n);
+    }
+    expect(() => splitAmount(12.5, 1000)).toThrow();
+    expect(() => splitAmount(100, 5000)).toThrow();
+  });
+
+  it("prices are free or $1 to $1,000; dollar input parses safely", () => {
+    expect([null, 0, 100, 1299, 100000].every(isValidPackPrice)).toBe(true);
+    expect([1, 99, 100001, -100, 12.5].some(isValidPackPrice)).toBe(false);
+    expect(dollarsToCents("12")).toBe(1200);
+    expect(dollarsToCents("$12.5")).toBe(1250);
+    expect(dollarsToCents("1,250.99")).toBe(125099);
+    expect(dollarsToCents("")).toBe(null);
+    expect(dollarsToCents("12.345")).toBe(null);
+    expect(dollarsToCents("-5")).toBe(null);
+    expect(dollarsToCents("1e3")).toBe(null);
+    expect(formatUsd(0)).toBe("Free");
+    expect(formatUsd(1299)).toBe("$12.99");
+  });
+});
+
+describe("Stripe client", () => {
+  it("encodes nested params with Stripe's bracket syntax", () => {
+    const body = encodeForm({ a: 1, b: { c: "x y", d: [{ e: true }] }, skip: null });
+    expect(decodeURIComponent(body)).toBe("a=1&b[c]=x+y&b[d][0][e]=true");
+  });
+
+  it("verifies webhook signatures and rejects tampering, wrong secrets, and replays", () => {
+    const secret = "whsec_test";
+    const body = JSON.stringify({ id: "evt_1", type: "checkout.session.completed" });
+    const now = 1_800_000_000;
+    const header = signStripePayload(body, secret, now);
+    expect(verifyStripeSignature(body, header, secret, now)).toBe(true);
+    expect(verifyStripeSignature(body + " ", header, secret, now)).toBe(false);
+    expect(verifyStripeSignature(body, header, "whsec_other", now)).toBe(false);
+    expect(verifyStripeSignature(body, header, secret, now + 301)).toBe(false);
+    expect(verifyStripeSignature(body, null, secret, now)).toBe(false);
+    expect(verifyStripeSignature(body, "t=abc,v1=", secret, now)).toBe(false);
+    // Stripe may send several v1 signatures during secret rotation.
+    expect(verifyStripeSignature(body, `${header},v1=deadbeef`, secret, now)).toBe(true);
+  });
+
+  it("Checkout is a destination charge: application fee to AUXDROP, the rest to the creator's account", async () => {
+    const calls: { url: string; body: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body), headers: init.headers as Record<string, string> });
+      return new Response(JSON.stringify({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" }), { status: 200 });
+    });
+    const gw = createStripeGateway("sk_test_x", { month: "price_m", year: null });
+    expect(gw.proIntervals).toEqual(["month"]);
+    await gw.createCheckout({
+      orderId: "ord-1",
+      title: "Blaster Kit",
+      description: "d",
+      amountCents: 1200,
+      platformFeeCents: 120,
+      destinationAccount: "acct_abc",
+      buyerEmail: "b@example.com",
+      successUrl: `${SITE}/ok`,
+      cancelUrl: `${SITE}/no`,
+    });
+    const p = new URLSearchParams(calls[0]!.body);
+    expect(calls[0]!.url).toBe("https://api.stripe.com/v1/checkout/sessions");
+    expect(calls[0]!.headers.Authorization).toBe("Bearer sk_test_x");
+    expect(calls[0]!.headers["Idempotency-Key"]).toBe("checkout-ord-1");
+    expect(p.get("mode")).toBe("payment");
+    expect(p.get("payment_intent_data[application_fee_amount]")).toBe("120");
+    expect(p.get("payment_intent_data[transfer_data][destination]")).toBe("acct_abc");
+    expect(p.get("line_items[0][price_data][unit_amount]")).toBe("1200");
+    expect(p.get("metadata[order_id]")).toBe("ord-1");
+  });
+});
+
+describe("pack checkout", () => {
+  it("charges the server-side price with a 10% fee to the creator's connected account", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, checkouts } = recordingGateway();
+    const p = seedPack({ priceCents: 1500 });
+    ready(p.creatorId);
+    const buyer = { id: randomUUID(), email: "b@example.com" };
+    const r = await startPackCheckout(store, gw, buyer, p.slug, SITE);
+    expect(r).toEqual({ ok: true, url: "https://checkout.stripe.com/c/pay/cs_test_1" });
+    expect(checkouts[0]).toMatchObject({ amountCents: 1500, platformFeeCents: 150, destinationAccount: "acct_ready1" });
+    const order = [...localStore().orders.values()][0]!;
+    expect(order).toMatchObject({ status: "pending", amountCents: 1500, feeBps: 1000, platformFeeCents: 150, creatorPayoutCents: 1350, checkoutSessionId: "cs_test_1" });
+  });
+
+  it("Creator Pro sellers pay 5%", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, checkouts } = recordingGateway();
+    const p = seedPack({ priceCents: 2000 });
+    ready(p.creatorId);
+    await store.savePlan(p.creatorId, { plan: "pro", status: "active" });
+    await startPackCheckout(store, gw, { id: randomUUID(), email: "b@x.io" }, p.slug, SITE);
+    expect(checkouts[0]!.platformFeeCents).toBe(100);
+  });
+
+  it("refuses when payouts aren't ready, payments are off, no files, not for sale, or it's your own pack", async () => {
+    const store = createLocalCommerceStore();
+    const buyer = { id: randomUUID(), email: "b@x.io" };
+    const notReady = seedPack({ priceCents: 1500 });
+    expect(await startPackCheckout(store, recordingGateway().gw, buyer, notReady.slug, SITE)).toMatchObject({ ok: false, error: /payouts/ });
+    ready(notReady.creatorId);
+    expect(await startPackCheckout(store, recordingGateway("off").gw, buyer, notReady.slug, SITE)).toMatchObject({ ok: false, error: /switched on/ });
+    const empty = seedPack({ priceCents: 1500, files: 0 });
+    expect(await startPackCheckout(store, recordingGateway().gw, buyer, empty.slug, SITE)).toMatchObject({ ok: false, error: /files/ });
+    const unpriced = seedPack({ priceCents: null });
+    expect(await startPackCheckout(store, recordingGateway().gw, buyer, unpriced.slug, SITE)).toMatchObject({ ok: false, error: /isn't sold/ });
+    expect(await startPackCheckout(store, recordingGateway().gw, { id: notReady.creatorId, email: "c@x.io" }, notReady.slug, SITE)).toMatchObject({ ok: false });
+    expect(await startPackCheckout(store, recordingGateway().gw, buyer, "nope", SITE)).toMatchObject({ ok: false, error: "Pack not found." });
+    expect(localStore().orders.size).toBe(0);
+  });
+
+  it("free packs complete at once without Stripe (works with payments off); a second get creates nothing", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, checkouts } = recordingGateway("off");
+    const p = seedPack({ priceCents: 0 });
+    const buyer = { id: randomUUID(), email: "b@x.io" };
+    expect(await startPackCheckout(store, gw, buyer, p.slug, SITE)).toEqual({ ok: true, url: `/account/purchases?pack=${p.slug}` });
+    expect(await startPackCheckout(store, gw, buyer, p.slug, SITE)).toMatchObject({ ok: true });
+    expect(checkouts).toHaveLength(0);
+    const orders = [...localStore().orders.values()];
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ status: "paid", amountCents: 0 });
+  });
+});
+
+describe("webhooks", () => {
+  async function pendingOrder() {
+    const store = createLocalCommerceStore();
+    const { gw } = recordingGateway();
+    const p = seedPack({ priceCents: 1500 });
+    ready(p.creatorId);
+    const buyer = { id: randomUUID(), email: "b@x.io" };
+    await startPackCheckout(store, gw, buyer, p.slug, SITE);
+    return { store, order: [...localStore().orders.values()][0]!, p, buyer };
+  }
+  const ev = (type: string, object: Record<string, unknown>) => ({ id: `evt_${randomUUID()}`, type, data: { object } });
+
+  it("only a paid checkout.session.completed marks the order paid; replays are harmless", async () => {
+    const { store, order } = await pendingOrder();
+    await handleStripeEvent(store, ev("checkout.session.completed", { id: "cs_test_1", mode: "payment", payment_status: "unpaid", metadata: { order_id: order.id } }));
+    expect(order.status).toBe("pending");
+    const paid = ev("checkout.session.completed", { id: "cs_test_1", mode: "payment", payment_status: "paid", payment_intent: "pi_1", metadata: { order_id: order.id } });
+    expect(await handleStripeEvent(store, paid)).toBe("handled");
+    expect(order).toMatchObject({ status: "paid", paymentIntentId: "pi_1" });
+    await handleStripeEvent(store, paid);
+    expect(order.status).toBe("paid");
+    await handleStripeEvent(store, ev("charge.refunded", { payment_intent: "pi_1", refunded: false }));
+    expect(order.status).toBe("paid");
+    await handleStripeEvent(store, ev("charge.refunded", { payment_intent: "pi_1", refunded: true }));
+    expect(order.status).toBe("refunded");
+  });
+
+  it("expired sessions close pending orders; unknown events are ignored", async () => {
+    const { store, order } = await pendingOrder();
+    await handleStripeEvent(store, ev("checkout.session.expired", { id: "cs_test_1" }));
+    expect(order.status).toBe("expired");
+    expect(await handleStripeEvent(store, ev("invoice.created", {}))).toBe("ignored");
+  });
+
+  it("account.updated keeps payout status current", async () => {
+    const store = createLocalCommerceStore();
+    const uid = randomUUID();
+    localStore().payouts.set(uid, { stripeAccountId: "acct_abc", chargesEnabled: false, payoutsEnabled: false, detailsSubmitted: false });
+    await handleStripeEvent(store, ev("account.updated", { id: "acct_abc", charges_enabled: true, payouts_enabled: true, details_submitted: true }));
+    expect(localStore().payouts.get(uid)).toMatchObject({ chargesEnabled: true, payoutsEnabled: true });
+  });
+
+  it("subscriptions turn Creator Pro on and off", async () => {
+    const store = createLocalCommerceStore();
+    const uid = randomUUID();
+    await handleStripeEvent(store, ev("checkout.session.completed", { mode: "subscription", customer: "cus_1", subscription: "sub_1", metadata: { auxdrop_user_id: uid } }));
+    expect(isLocalPro(uid)).toBe(true);
+    await handleStripeEvent(store, ev("customer.subscription.updated", { id: "sub_1", customer: "cus_1", status: "past_due", current_period_end: 1_800_000_000 }));
+    expect(isLocalPro(uid)).toBe(false);
+    expect(localStore().plans.get(uid)).toMatchObject({ plan: "pro", status: "past_due" });
+    await handleStripeEvent(store, ev("customer.subscription.deleted", { id: "sub_1", customer: "cus_1", status: "active" }));
+    expect(localStore().plans.get(uid)).toMatchObject({ plan: "free", status: "canceled" });
+  });
+
+  it("paying an AUXDROP quote activates the commission", async () => {
+    const store = createLocalCommerceStore();
+    const { gw, checkouts } = recordingGateway();
+    const studio = randomUUID();
+    const creator = randomUUID();
+    ready(creator);
+    const id = randomUUID();
+    localStore().commissions.set(id, {
+      id, studioId: studio, creatorId: creator, sourcePackId: null, title: "UI set", brief: "x".repeat(30), studioName: null, projectUrl: null,
+      budgetMinCents: null, budgetMaxCents: null, deadline: null, status: "quoted", quoteCents: 45000, quoteNote: "", quoteDue: null,
+      paymentMode: "auxdrop", paidAt: null, deliveryNote: "", deliveryUrl: null, createdAt: "", updatedAt: "", messages: [],
+    });
+    expect(await startCommissionCheckout(store, gw, { id: creator, email: "c@x.io" }, id, SITE)).toMatchObject({ ok: false });
+    expect(await startCommissionCheckout(store, gw, { id: studio, email: "s@x.io" }, id, SITE)).toMatchObject({ ok: true });
+    expect(checkouts[0]).toMatchObject({ amountCents: 45000, platformFeeCents: 4500 });
+    const order = [...localStore().orders.values()][0]!;
+    await handleStripeEvent(store, ev("checkout.session.completed", { mode: "payment", payment_status: "paid", payment_intent: "pi_c", metadata: { order_id: order.id } }));
+    expect(localStore().commissions.get(id)).toMatchObject({ status: "active" });
+    expect(localStore().commissions.get(id)!.paidAt).toBeTruthy();
+  });
+});
+
+describe("payouts and Pro", () => {
+  it("creates one connected account per creator and returns Stripe's onboarding link", async () => {
+    const store = createLocalCommerceStore();
+    const { gw } = recordingGateway();
+    const create = vi.spyOn(gw, "createConnectedAccount");
+    const user = { id: randomUUID(), email: "c@x.io" };
+    expect(await connectPayouts(store, gw, user, SITE)).toEqual({ ok: true, url: "https://connect.stripe.com/setup/x" });
+    await connectPayouts(store, gw, user, SITE);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(localStore().payouts.get(user.id)).toMatchObject({ stripeAccountId: "acct_test123", chargesEnabled: false });
+  });
+
+  it("Pro checkout needs a configured price for that interval", async () => {
+    const store = createLocalCommerceStore();
+    const { gw } = recordingGateway();
+    gw.proIntervals = ["month"];
+    const user = { id: randomUUID(), email: "c@x.io" };
+    expect(await startProCheckout(store, gw, user, "year", SITE)).toMatchObject({ ok: false });
+    expect(await startProCheckout(store, gw, user, "month", SITE)).toMatchObject({ ok: true });
+  });
+});
