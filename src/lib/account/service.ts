@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getBackendMode, hasSupabaseSecretKey } from "../backend";
 import { createSupabaseAdminClient } from "../supabase/admin";
 import { createSupabaseServerClient } from "../supabase/server";
+import { storageEnv } from "../storage/config";
+import { listR2, objectStore } from "../storage/objects";
 import { deleteLocalAccount, exportLocalData } from "./local";
 
 /** Everything AUXDROP stores about the user, as JSON (GDPR/CCPA-style export). */
@@ -57,6 +59,17 @@ export async function deleteMyAccount(userId: string): Promise<{ ok: true } | { 
     for (let i = 0; i < paths.length; i += 100) {
       const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
       if (error) return { ok: false, error: "Couldn't remove your files. Nothing was deleted; please try again." };
+    }
+  }
+  // Files on Cloudflare R2 (pack files, audition previews), when R2 is configured.
+  const env = storageEnv();
+  if (env.r2) {
+    try {
+      const r2 = objectStore("r2", env);
+      for (const bucket of ["pack-files", "project-audio"]) await r2.remove(bucket, await listR2(bucket, `${userId}/`, env));
+    } catch (e) {
+      console.error("[account] R2 cleanup failed:", (e as Error).message);
+      return { ok: false, error: "Couldn't remove your files. Nothing was deleted; please try again." };
     }
   }
 

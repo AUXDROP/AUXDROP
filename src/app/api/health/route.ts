@@ -4,6 +4,8 @@ import { getBackendMode, hasSupabaseSecretKey } from "@/lib/backend";
 import { stripeEnv } from "@/lib/commerce/stripe";
 import { paymentsMode } from "@/lib/commerce/gateway";
 import { automationToken } from "@/lib/marketing/backend";
+import { storageEnv } from "@/lib/storage/config";
+import { processingEnv } from "@/lib/processing/config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,11 @@ export function GET() {
     payments: paymentsMode(),
     // n8n marketing workflows (AUTOMATION_API_TOKEN, 32+ characters).
     automationConfigured: !!automationToken(),
+    // Storage + FFmpeg worker (booleans only).
+    storage: storageEnv().active,
+    r2Configured: !!storageEnv().r2,
+    r2PublicUrlConfigured: !!storageEnv().r2PublicUrl,
+    processingConfigured: !!processingEnv(),
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
   });
 }

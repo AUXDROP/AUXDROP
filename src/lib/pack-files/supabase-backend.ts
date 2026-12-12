@@ -1,31 +1,22 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createSupabaseAdminClient } from "../supabase/admin";
+import { storageEnv } from "../storage/config";
+import { activeObjectStore, createSupabaseStore, objectStore } from "../storage/objects";
 import { limiter } from "../rate-limit";
-import type { RangeReader } from "../validation/audio-metadata";
 import { friendlyPackFileError, PACK_FILES_BUCKET, type PackFileBackend } from "./service";
 import { rowToPackFile, PACK_FILE_COLUMNS, type PackFileRow } from "./rows";
 
 /**
  * Supabase PackFileBackend. Rows are written as the user (RLS +
- * check_pack_file()); signed upload URLs, stats, reads, and cleanup of the
- * private bucket use the secret-key client.
+ * check_pack_file()); signed upload URLs, stats, reads, and cleanup go
+ * through the object store (Supabase Storage with the secret key, or R2 when
+ * STORAGE_BACKEND=r2).
  */
 export function createSupabasePackFileBackend(client: SupabaseClient, userId: string): PackFileBackend {
-  const admin = createSupabaseAdminClient();
-  const bucket = () => admin.storage.from(PACK_FILES_BUCKET);
-
-  const reader =
-    (path: string): RangeReader =>
-    async (start, end) => {
-      if (end <= start) return new Uint8Array();
-      const { data, error } = await bucket().createSignedUrl(path, 120);
-      if (error || !data) throw new Error(`Signed URL failed: ${error?.message}`);
-      const res = await fetch(data.signedUrl, { headers: { Range: `bytes=${start}-${end - 1}` }, cache: "no-store" });
-      if (!res.ok) throw new Error(`Storage read failed: ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      return res.status === 206 ? buf : buf.subarray(start, end);
-    };
+  // Where new files go (STORAGE_BACKEND); rows record it, so older files stay readable.
+  const env = storageEnv();
+  const store = activeObjectStore(env);
+  const allStores = () => [createSupabaseStore(), ...(env.r2 ? [objectStore("r2", env)] : [])];
 
   return {
     userId,
@@ -50,24 +41,20 @@ export function createSupabasePackFileBackend(client: SupabaseClient, userId: st
     async createUploadTargets(entries) {
       return Promise.all(
         entries.map(async (e) => {
-          const { data, error } = await bucket().createSignedUploadUrl(e.path, { upsert: true });
-          if (error || !data) throw new Error(`Could not create upload URL: ${error?.message}`);
-          return { ...e, token: data.token };
+          const t = await store.uploadTarget(PACK_FILES_BUCKET, e.path);
+          return t.token ? { ...e, token: t.token } : { ...e, uploadUrl: t.uploadUrl };
         }),
       );
     },
-    async stat(path) {
-      const { data, error } = await bucket().info(path);
-      if (error || !data) return null;
-      const info = data as { size?: number; contentType?: string };
-      return { size: Number(info.size ?? 0), contentType: info.contentType ?? null };
-    },
-    reader,
+    stat: (path) => store.stat(PACK_FILES_BUCKET, path),
+    reader: (path) => store.reader(PACK_FILES_BUCKET, path),
     async remove(paths) {
-      for (let i = 0; i < paths.length; i += 100) await bucket().remove(paths.slice(i, i + 100));
+      // Deleting a missing object is a no-op on both, so clear every configured store
+      // (a file may predate a STORAGE_BACKEND switch or have been copied to R2).
+      for (const s of allStores()) await s.remove(PACK_FILES_BUCKET, paths).catch((e) => console.error("[pack-files] remove failed:", (e as Error).message));
     },
     async insertFiles(rows) {
-      const { error } = await client.from("pack_files").insert(rows.map((r) => ({ ...r, creator_id: userId })));
+      const { error } = await client.from("pack_files").insert(rows.map((r) => ({ ...r, creator_id: userId, ...(store.name === "r2" ? { storage_backend: "r2" } : {}) })));
       if (error) {
         console.error("[pack-files] insert failed:", error.message);
         return { ok: false, error: friendlyPackFileError(error.message) };

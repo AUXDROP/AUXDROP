@@ -1,4 +1,5 @@
 import type { PackFile } from "../types";
+import { isStorageBackend, type StorageBackendName } from "../storage/config";
 
 /** `*` so reads keep working before and after migration 20261217000000 (bpm, musical_key, tags). */
 export const PACK_FILE_COLUMNS = "*";
@@ -23,13 +24,17 @@ export interface PackFileRow {
   bpm?: number | null;
   musical_key?: string | null;
   tags?: string[] | null;
+  /** Migration 20261218500000; absent before it (= supabase). */
+  storage_backend?: string | null;
+  integrated_lufs?: number | string | null;
 }
 
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 
-export function rowToPackFile(r: PackFileRow): PackFile & { storagePath: string } {
+export function rowToPackFile(r: PackFileRow): PackFile & { storagePath: string; storageBackend: StorageBackendName } {
   return {
     id: r.id,
+    storageBackend: isStorageBackend(r.storage_backend) ? r.storage_backend : "supabase",
     packId: r.pack_id,
     storagePath: r.storage_path,
     originalName: r.original_name,
