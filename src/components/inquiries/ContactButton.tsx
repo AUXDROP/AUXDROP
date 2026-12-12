@@ -192,7 +192,7 @@ export function ContactButton({
                   {error}
                 </p>
               )}
-              <p className="text-xs text-ax-muted">Up to 10 inquiries a day, and 2 a day to the same creator.</p>
+              <p className="text-xs text-ax-muted">Up to 10 inquiries a day (30 with AUXDROP Studio), and 2 a day to the same creator.</p>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={close} className="rounded-md border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
                   Cancel

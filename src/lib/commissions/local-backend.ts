@@ -1,6 +1,8 @@
 /** In-memory CommissionBackend (local demo + tests). Mirrors check_commission() and commission_action(). */
 import { randomUUID } from "node:crypto";
 import { limiter } from "../rate-limit";
+import { isLocalStudio } from "../studio/local-backend";
+import { commissionDailyLimit } from "../studio/plan";
 import { isLocallyHidden, localStore, type LocalCommission } from "../local/store";
 import type { Commission } from "../types";
 import { TRANSITIONS, type CommissionBackend } from "./service";
@@ -44,7 +46,8 @@ export function createLocalCommissionBackend(userId: string): CommissionBackend 
   const s = localStore();
   return {
     userId,
-    checkRateLimit: () => limiter("commission").check(`commission:${userId}`).allowed,
+    checkRateLimit: () => limiter(isLocalStudio(userId) ? "commissionStudio" : "commission").check(`commission:${userId}`).allowed,
+    dailyLimit: async () => commissionDailyLimit(isLocalStudio(userId)),
     checkMessageRateLimit: () => limiter("commissionMessage").check(`commissionMessage:${userId}`).allowed,
     async findCreator(username) {
       const p = [...s.profiles.values()].find((x) => x.username === username);
@@ -66,7 +69,7 @@ export function createLocalCommissionBackend(userId: string): CommissionBackend 
       if (s.inquiryBlocks.has(`${row.creator_id}:${userId}`)) return { ok: false, error: "This creator isn't taking commissions right now." };
       const since = Date.now() - DAY;
       const mine = [...s.commissions.values()].filter((c) => c.studioId === userId && Date.parse(c.createdAt) > since);
-      if (mine.length >= 5) return { ok: false, error: "You've hit today's limit. Try again tomorrow." };
+      if (mine.length >= commissionDailyLimit(isLocalStudio(userId))) return { ok: false, error: "You've hit today's limit. Try again tomorrow." };
       if (mine.filter((c) => c.creatorId === row.creator_id).length >= 2) return { ok: false, error: "You've already sent this creator 2 requests today." };
       const id = randomUUID();
       const now = new Date().toISOString();

@@ -6,6 +6,8 @@ import { createSupabaseCommerceStore } from "@/lib/commerce/supabase-store";
 import { handleStripeEvent, type StripeEvent } from "@/lib/commerce/service";
 import { getSiteUrl } from "@/lib/env";
 import { createEmailNotifier } from "@/lib/notify/email";
+import { handleStudioStripeEvent, isStudioEvent } from "@/lib/studio/service";
+import { createSupabaseStudioPlanStore } from "@/lib/studio/supabase-backend";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,6 +35,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Bad JSON" }, { status: 400 });
   }
   try {
+    // AUXDROP Studio subscriptions (metadata auxdrop_plan=studio) never reach the Creator Pro handler.
+    if (isStudioEvent(event)) {
+      const result = await handleStudioStripeEvent(createSupabaseStudioPlanStore(), event);
+      return NextResponse.json({ received: true, result });
+    }
     const gateway = getPaymentGateway();
     const refund = gateway.mode === "stripe" ? (pi: string) => gateway.refund(pi) : null;
     const result = await handleStripeEvent(createSupabaseCommerceStore(), event, refund, {

@@ -13,6 +13,9 @@ export async function exportMyData(userId: string): Promise<unknown | null> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = (await supabase?.rpc("export_my_data")) ?? { data: null, error: null };
   if (error) throw new Error(error.message);
+  // AUXDROP Studio rows (migration 20261219400000); skipped before that migration is applied.
+  const studio = await supabase?.rpc("export_my_studio_data");
+  if (studio && !studio.error && data && typeof data === "object") return { ...(data as object), studio: studio.data };
   return data;
 }
 
