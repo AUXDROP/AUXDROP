@@ -10,6 +10,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: MetadataR
   { path: "/projects", priority: 0.9, changeFrequency: "daily" },
   { path: "/packs", priority: 0.9, changeFrequency: "daily" },
   { path: "/studios", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/tools/engine-packager", priority: 0.8, changeFrequency: "monthly" },
   { path: "/challenges", priority: 0.9, changeFrequency: "daily" },
   { path: "/creators", priority: 0.8, changeFrequency: "daily" },
   { path: "/about", priority: 0.5, changeFrequency: "monthly" },
