@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -21,7 +22,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const perks = [
     `${feePercent(PRO_FEE_BPS)} fee on pack sales and paid commissions (instead of ${feePercent(STANDARD_FEE_BPS)})`,
     `${formatBytes(PACK_FILE_LIMITS.proPackBytes)} of hosted files per pack (instead of ${formatBytes(PACK_FILE_LIMITS.freePackBytes)})`,
-    "Pro badge on your profile",
+    "Priority placement in search, the creator directory, and the studio page",
+    "Analytics: plays, stem auditions, pack views, store clicks, and inquiries over time",
+    "Pro badge on your profile and a Pro marker in search and discovery",
   ];
 
   return (
@@ -44,6 +47,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           {perks.map((p) => <li key={p}>{p}</li>)}
         </ul>
         {plan.isPro && plan.currentPeriodEnd && <p className="tabular text-xs text-ax-muted">Renews {plan.currentPeriodEnd.slice(0, 10)}</p>}
+        {plan.isPro && (
+          <Link href="/account/analytics" data-testid="plan-analytics-link" className="self-start text-sm font-semibold text-ax-white underline">
+            Open your analytics
+          </Link>
+        )}
         {plan.isPro || plan.hasBillingAccount ? (
           <ActionButton action={billingPortalAction} variant="secondary" testId="manage-billing">
             {gateway.mode === "demo" ? "Cancel (demo)" : "Manage billing"}

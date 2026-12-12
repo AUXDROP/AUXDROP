@@ -60,6 +60,7 @@ export default async function AccountPage() {
             ["/account/purchases", "Purchases", "purchases-link"],
             ["/account/commissions", "Scout Desk", "commissions-link"],
             ["/account/plan", "Creator Pro", "plan-link"],
+            ["/account/analytics", "Analytics", "analytics-link"],
           ] as const).map(([href, label, id]) => (
             <Link key={href} href={href} data-testid={id} className="rounded-full border border-ax-border px-4 py-2 text-sm font-semibold hover:border-ax-silver">
               {label}

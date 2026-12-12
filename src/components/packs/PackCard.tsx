@@ -7,6 +7,7 @@ import { packFormatFacts } from "@/lib/packs/filters";
 import { storeName } from "@/lib/validation/pack";
 import { EngineLabels } from "./EngineLabels";
 import { AiBadge } from "@/components/projects/AiBadge";
+import { ProMarker } from "@/components/creators/ProMarker";
 
 /** Pack listing card: cover, title, creator, format facts, creator-tested labels, store. */
 export function PackCard({ pack, priority = false }: { pack: PackSummary & { creatorOpenToWork?: boolean }; priority?: boolean }) {
@@ -43,6 +44,7 @@ export function PackCard({ pack, priority = false }: { pack: PackSummary & { cre
             <Link href={`/u/${pack.creator.username}`} className="relative z-10 font-medium hover:underline">
               {pack.creator.displayName}
             </Link>
+            {pack.creator.isPro && <ProMarker className="ml-1.5 align-middle" />}
           </p>
         </div>
       </div>

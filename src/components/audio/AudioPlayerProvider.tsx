@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { currentSource, useAudioStore } from "./audio-store";
 import { NowPlayingBar } from "./NowPlayingBar";
+import { sendStat } from "@/lib/analytics/beacon";
 
 /**
  * Owns the app's only <audio> element and keeps it in sync with the audio
@@ -45,6 +46,12 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       el.pause();
     }
   }, [isPlaying, url, sync]);
+
+  // Anonymous play count for the creator's analytics (once per project per page session).
+  const statsProjectId = track?.statsProjectId;
+  useEffect(() => {
+    if (isPlaying && statsProjectId) sendStat("play", statsProjectId);
+  }, [isPlaying, statsProjectId]);
 
   // Seeks and A/B resume points.
   useEffect(() => {

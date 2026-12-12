@@ -25,6 +25,9 @@ export const RATE_LIMITS = {
   download: { limit: 60, windowMs: 60 * 60 * 1000 },
   commission: { limit: 5, windowMs: 24 * 60 * 60 * 1000 },
   commissionMessage: { limit: 60, windowMs: 60 * 60 * 1000 },
+  // Creator Pro analytics beacons: per visitor IP, plus one count per IP + metric + subject per 30 min.
+  stats: { limit: 300, windowMs: 60 * 60 * 1000 },
+  statsDedupe: { limit: 1, windowMs: 30 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 export interface RateLimitResult {
@@ -63,7 +66,7 @@ type G = typeof globalThis & { [KEY]?: Record<keyof typeof RATE_LIMITS, ReturnTy
 export function limiter(name: keyof typeof RATE_LIMITS) {
   const g = globalThis as G;
   // A dev server that started before a limiter was added keeps its old set across hot reloads.
-  if (g[KEY] && !g[KEY].commissionMessage) g[KEY] = undefined;
+  if (g[KEY] && !g[KEY].statsDedupe) g[KEY] = undefined;
   g[KEY] ??= Object.fromEntries(
     Object.entries(RATE_LIMITS).map(([k, rule]) => [k, createRateLimiter(rule)]),
   ) as Record<keyof typeof RATE_LIMITS, ReturnType<typeof createRateLimiter>>;

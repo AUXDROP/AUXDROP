@@ -59,6 +59,8 @@ export function deleteLocalAccount(userId: string): boolean {
   for (const [id, c] of s.commissions) if (c.studioId === userId || c.creatorId === userId) s.commissions.delete(id);
   s.payouts.delete(userId);
   s.plans.delete(userId);
+  // creator_stats_daily cascades from profiles.
+  for (const [k, r] of s.stats) if (r.creatorId === userId) s.stats.delete(k);
   for (const [id, i] of s.inquiries) if (i.senderId === userId || i.recipientId === userId) s.inquiries.delete(id);
   for (const k of [...s.inquiryBlocks]) if (k.startsWith(`${userId}:`) || k.endsWith(`:${userId}`)) s.inquiryBlocks.delete(k);
   for (const [key, o] of s.objects) if (o.ownerId === userId) s.objects.delete(key);

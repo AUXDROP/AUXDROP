@@ -33,6 +33,7 @@ import { formatBytes } from "@/lib/packaging/format";
 import { authUrl } from "@/lib/auth/redirect";
 import { BuyPackButton } from "@/components/commerce/BuyPackButton";
 import { HireButton } from "@/components/commissions/HireButton";
+import { StatBeacon, TrackedLink } from "@/components/analytics/StatBeacon";
 
 type Params = Promise<{ slug: string }>;
 
@@ -70,6 +71,7 @@ export default async function PackPage({ params }: { params: Params }) {
 
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-5 sm:px-6" data-testid="pack-detail">
+      {!isOwner && !isSample && <StatBeacon metric="pack_view" id={pack.id} />}
       <JsonLd
         data={[
           packJsonLd(pack),
@@ -135,6 +137,7 @@ export default async function PackPage({ params }: { params: Params }) {
           {mixerItem && (
             <StemMixer
               ownerId={`${pack.id}:${mixerItem.id}`}
+              statsProjectId={mixerItem.id}
               title={mixerItem.title}
               stems={mixerItem.stems}
               defaultLoop={mixerItem.gameAudio.loopable ?? true}
@@ -192,7 +195,9 @@ export default async function PackPage({ params }: { params: Params }) {
                 {store ? (
                   <>
                     <p className="text-xs text-ax-muted">Price and checkout on {storeName(store)}.</p>
-                    <a
+                    <TrackedLink
+                      metric="store_click"
+                      statId={pack.id}
                       href={store}
                       target="_blank"
                       rel="noopener noreferrer nofollow ugc"
@@ -200,7 +205,7 @@ export default async function PackPage({ params }: { params: Params }) {
                       className="mt-3 block rounded-lg bg-ax-signal px-4 py-2.5 text-center text-sm font-semibold hover:bg-ax-signal/90"
                     >
                       Get this pack on {storeName(store)} ↗
-                    </a>
+                    </TrackedLink>
                   </>
                 ) : (
                   <p className="mt-1 text-sm text-ax-silver" data-testid="not-on-sale">Not on sale yet. Ask the creator below.</p>

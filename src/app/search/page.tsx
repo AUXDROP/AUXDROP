@@ -9,6 +9,7 @@ import { ProjectCard } from "@/components/projects/ProjectCard";
 import { Avatar } from "@/components/profile/Avatar";
 import { SearchField } from "@/components/layout/SearchField";
 import { PackCard } from "@/components/packs/PackCard";
+import { ProMarker } from "@/components/creators/ProMarker";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -91,6 +92,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                           <Link href={`/u/${h.creator.username}`} className="font-display font-semibold hover:underline">
                             {h.creator.displayName}
                           </Link>
+                          {h.creator.isPro && <ProMarker className="ml-1.5 align-middle" />}
                           <p className="line-clamp-1 text-sm text-ax-silver">
                             @{h.creator.username}
                             {h.creator.roles[0] && <> · {ROLE_LABELS[h.creator.roles[0]]}</>}

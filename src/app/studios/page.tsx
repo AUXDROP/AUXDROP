@@ -6,6 +6,8 @@ import { listPacks } from "@/lib/packs/queries";
 import { parsePackFilters } from "@/lib/packs/filters";
 import { CreatorCard } from "@/components/creators/CreatorCard";
 import { PackCard } from "@/components/packs/PackCard";
+import { getProCreatorIds } from "@/lib/creators/pro";
+import { proFirst } from "@/lib/search/pro-boost";
 import { ENGINE_LABELS, ENGINE_TARGETS, ROLE_LABELS, type CreatorRole } from "@/lib/types";
 
 export const metadata: Metadata = pageMetadata({
@@ -19,10 +21,15 @@ const HIRE_ROLES: CreatorRole[] = ["sound_designer", "composer", "audio_implemen
 
 /** /studios: the studio-side entry point (hire, find packs, audition, contact). */
 export default async function StudiosPage() {
-  const [creators, { packs }] = await Promise.all([
+  const [creators, { packs: latestPacks }] = await Promise.all([
     listCreators({ sort: "projects", role: null, openToWork: true, location: "" }),
     listPacks(parsePackFilters({})),
   ]);
+  // Creator Pro priority placement: Pro creators' packs first, newest first within each group.
+  const pro = await getProCreatorIds(latestPacks.map((p) => p.creator.id));
+  const packs = proFirst(latestPacks, (p) => pro.has(p.creator.id)).map((p) =>
+    pro.has(p.creator.id) ? { ...p, creator: { ...p.creator, isPro: true } } : p,
+  );
   const card = "flex flex-col gap-3 rounded-xl border border-ax-border bg-ax-dark p-5";
 
   return (

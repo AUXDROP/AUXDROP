@@ -114,6 +114,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
           {project.stems.length >= 2 && (
             <StemMixer
               ownerId={project.id}
+              statsProjectId={project.id}
               title={project.title}
               stems={project.stems}
               defaultLoop={g.loopable ?? true}

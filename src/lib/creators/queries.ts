@@ -8,6 +8,8 @@ import { getLocalCreatorProfiles, getLocalProjectDetails } from "../projects/loc
 import { profileImageUrl } from "../projects/queries";
 import { SEED_CREATORS } from "../seed/data";
 import { localStore } from "../local/store";
+import { isLocalPro } from "../commerce/local-store";
+import { proFirst } from "../search/pro-boost";
 
 export const CREATOR_SORTS = ["projects", "newest"] as const;
 export type CreatorSort = (typeof CREATOR_SORTS)[number];
@@ -33,10 +35,10 @@ export function parseCreatorParams(raw: Record<string, string | string[] | undef
 
 const PAGE = 60;
 
-/** Directory filter used for the local/seed data (same rules as creator_directory()). */
+/** Directory filter used for the local/seed data (same rules as creator_directory(), Pro first in the default sort). */
 export function filterDirectory(list: CreatorDirectoryEntry[], p: CreatorParams): CreatorDirectoryEntry[] {
   const loc = p.location.toLowerCase();
-  return list
+  const sorted = list
     .filter(
       (c) =>
         (!p.role || c.roles.includes(p.role)) &&
@@ -48,6 +50,7 @@ export function filterDirectory(list: CreatorDirectoryEntry[], p: CreatorParams)
         ? b.createdAt.localeCompare(a.createdAt) || a.username.localeCompare(b.username)
         : b.projectCount - a.projectCount || b.createdAt.localeCompare(a.createdAt) || a.username.localeCompare(b.username),
     );
+  return p.sort === "newest" ? sorted : proFirst(sorted, (c) => c.isPro === true);
 }
 
 export async function listCreators(p: CreatorParams): Promise<CreatorDirectoryEntry[]> {
@@ -61,7 +64,13 @@ export async function listCreators(p: CreatorParams): Promise<CreatorDirectoryEn
       const createdAt =
         localStore().profiles.get(c.id)?.createdAt ??
         new Date(Date.UTC(2026, 10, 1 + Math.max(0, seedIdx))).toISOString();
-      return { ...c, createdAt, projectCount: mine.length, recentCoverUrls: mine.slice(0, 3).map((x) => x.coverImageUrl) };
+      return {
+        ...c,
+        createdAt,
+        projectCount: mine.length,
+        recentCoverUrls: mine.slice(0, 3).map((x) => x.coverImageUrl),
+        isPro: includeLocal && isLocalPro(c.id),
+      };
     });
     return filterDirectory(all, p).slice(0, PAGE);
   }
@@ -92,6 +101,7 @@ export async function listCreators(p: CreatorParams): Promise<CreatorDirectoryEn
     createdAt: r.created_at,
     recentCoverUrls: (r.recent_covers ?? []).map((c) => publicStorageUrl("project-artwork", c)),
     openToWork: r.open_to_work === true,
+    isPro: r.is_pro === true,
   }));
 }
 
@@ -108,4 +118,5 @@ interface DirectoryRow {
   recent_covers: string[] | null;
   created_at: string;
   open_to_work?: boolean;
+  is_pro?: boolean;
 }

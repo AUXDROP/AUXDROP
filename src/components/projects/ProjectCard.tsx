@@ -11,6 +11,7 @@ import { showcaseCreator, showcaseProjectStats } from "@/lib/seed/showcase";
 import { StatRow, VerifiedBadge } from "@/components/showcase/Showcase";
 import { cardSpecChips, gameCreditLine } from "@/lib/projects/specs";
 
+import { ProMarker } from "@/components/creators/ProMarker";
 import { skipOptimizer } from "@/lib/image";
 export { skipOptimizer };
 
@@ -21,6 +22,7 @@ export function toPlayableTrack(p: ExploreProject): PlayableTrack {
     creatorName: p.creator.displayName,
     coverImageUrl: p.coverImageUrl,
     sources: orderedSources(p.audio),
+    statsProjectId: p.id,
   };
 }
 
@@ -71,6 +73,7 @@ export function ProjectCard({ project, priority = false }: { project: ExplorePro
                 {project.creator.displayName}
               </Link>
               {showcase?.verified && <VerifiedBadge className="ml-1" />}
+              {project.creator.isPro && <ProMarker />}
               {project.creator.roles[0] && <span className="truncate text-ax-white/60"> · {ROLE_LABELS[project.creator.roles[0]]}</span>}
             </p>
             {project.genres.length > 0 && (
