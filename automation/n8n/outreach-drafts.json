@@ -1,0 +1,476 @@
+{
+  "name": "AUXDROP: outreach drafts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "96a14fe3-0739-4c15-bcef-47b81536bffc",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "437259ea-1389-4d9b-b5d3-154515df8902",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc089eaa-7554-4788-931a-42180e8ad18a",
+              "name": "siteUrl",
+              "value": "https://auxdrop.com",
+              "type": "string"
+            },
+            {
+              "id": "a8e7e6bd-cfcd-425d-8a71-36a318f35c3b",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/REPLACE_ME",
+              "type": "string"
+            },
+            {
+              "id": "cb734a94-e871-44da-9b7d-e7fdf525edbe",
+              "name": "useClaude",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "ab71ebe1-15a4-422b-83d5-8bf778221872",
+              "name": "claudeModel",
+              "value": "claude-opus-5-5",
+              "type": "string"
+            },
+            {
+              "id": "cc81b1e6-cc09-402c-9d49-7d85b449e11a",
+              "name": "batchSize",
+              "value": 10,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "96578167-c1a0-4c0c-9345-9e6e80423db0",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.siteUrl }}/api/automation/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "queue",
+              "value": "drafts"
+            },
+            {
+              "name": "limit",
+              "value": "={{ $json.batchSize }}"
+            }
+          ]
+        }
+      },
+      "id": "8d138659-9fae-41cb-a9ff-c64c3e7e117d",
+      "name": "Leads needing a draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AUXDROP automation token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.leads ?? []).map((lead) => ({ json: lead }));\n"
+      },
+      "id": "12d18563-3c0e-4db5-92bc-0b25ea15d6ac",
+      "name": "One item per lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "aeb66056-b494-492a-bfcd-8bbbf90fe75b",
+              "leftValue": "={{ $('Config').first().json.useClaude }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "af5ee7ec-8f6b-43fb-ad55-c41d2cc4482e",
+      "name": "Use Claude?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Config').first().json.claudeModel, max_tokens: 2000, output_config: { effort: 'low' }, fallbacks: 'default', messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {
+          "timeout": 120000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "id": "75046eb5-cb50-4423-af6e-a3e32e48d630",
+      "name": "Ask Claude for a draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Anthropic API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Claude's text, or fall back to the app's template (refusal, error, empty).\nconst lead = $('One item per lead').item.json;\nconst res = $json;\nconst text = res?.stop_reason && res.stop_reason !== 'refusal'\n  ? (res.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('\\n').trim()\n  : '';\nreturn { json: { id: lead.id, draft: text || null, source: text ? 'claude' : 'template' } };\n"
+      },
+      "id": "ed1d4e35-277d-4410-8efd-d1efa9068427",
+      "name": "Claude draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "83586735-0120-4611-a675-c01dc7d238cb",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "ebedda43-dd7b-4548-819b-dbae872945e1",
+              "name": "source",
+              "value": "template",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ecc1a299-fed5-4f4a-8fea-8c02e85fd814",
+      "name": "Template draft",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.siteUrl }}/api/automation/leads/{{ $json.id }}/draft",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ draft: $json.draft ?? null, source: $json.source }) }}"
+      },
+      "id": "8577a89e-dd92-4c59-bf4a-b3deda9da6df",
+      "name": "Save draft in AUXDROP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AUXDROP automation token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const saved = $input.all().filter((i) => i.json?.ok).length;\nif (!saved) return [];\nconst site = $('Config').first().json.siteUrl;\nreturn [{ json: { content: `**${saved} outreach draft${saved === 1 ? '' : 's'} ready for review.** Nothing was sent. Review, edit and send by hand: <${site}/admin/leads>` } }];\n"
+      },
+      "id": "2c3dea68-779d-43db-aa29-d6810d4af66c",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.content, allowed_mentions: { parse: [] } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a9521b28-8f91-4c44-a885-85eaba9ec48c",
+      "name": "Tell Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Outreach drafts (hourly)\nTakes up to `batchSize` new leads, writes a draft for each, and stores it in AUXDROP for **a person to review, edit, and send by hand**. Nothing is posted, emailed, or DMed by this workflow.\n\nWith `useClaude` off (default) the app writes a template draft. Turn it on and add the **Anthropic API key** credential (Header Auth: `x-api-key`) to have Claude personalise drafts. The app rejects any draft that claims engine compatibility, adds more than two links, or misses the disclosure / opt-out line, and falls back to the template.",
+        "height": 340,
+        "width": 640
+      },
+      "id": "a434fe80-0451-4a92-aa9b-40adcdecf205",
+      "name": "Note 12",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Leads needing a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leads needing a draft": {
+      "main": [
+        [
+          {
+            "node": "One item per lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per lead": {
+      "main": [
+        [
+          {
+            "node": "Use Claude?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Claude?": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude for a draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Template draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Claude for a draft": {
+      "main": [
+        [
+          {
+            "node": "Claude draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude draft": {
+      "main": [
+        [
+          {
+            "node": "Save draft in AUXDROP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template draft": {
+      "main": [
+        [
+          {
+            "node": "Save draft in AUXDROP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save draft in AUXDROP": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,334 @@
+{
+  "name": "AUXDROP: Discord channel intake",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "a5e95623-6c89-4662-b9e5-7c80abe3b89b",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "939f22c5-ecc4-48fe-9745-d7aa9e296c7e",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "76936316-f5d1-4e6e-83b5-ab13475fc84e",
+              "name": "siteUrl",
+              "value": "https://auxdrop.com",
+              "type": "string"
+            },
+            {
+              "id": "90a7388a-c78d-49ef-9791-ed06c33e0e57",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/REPLACE_ME",
+              "type": "string"
+            },
+            {
+              "id": "4fa3b4eb-a936-49f5-a25f-9fc0f5d9d59f",
+              "name": "channels",
+              "value": "GUILD_ID/CHANNEL_ID/for-hire, GUILD_ID/CHANNEL_ID/portfolio",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7f887beb-e775-4251-8209-225aec9c6a33",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Config.channels: \"guildId/channelId/label\" entries, comma-separated.\n// Only list channels in servers whose moderators invited the AUXDROP bot.\nconst raw = $('Config').first().json.channels ?? '';\nreturn raw.split(',').map((s) => s.trim()).filter((s) => /^\\d+\\/\\d+/.test(s)).map((s) => {\n  const [guildId, channelId, ...label] = s.split('/');\n  return { json: { guildId, channelId, label: label.join('/') || channelId } };\n});\n"
+      },
+      "id": "1d4a74a5-6100-4d55-8cd8-9a7f4f0045de",
+      "name": "Split channels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://discord.com/api/v10/channels/{{ $json.channelId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          }
+        }
+      },
+      "id": "46d05f2d-921f-42ff-aa5e-7604f5aee6d8",
+      "name": "Read recent messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Discord bot token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Discord messages -> raw leads. Skips bots and anything older than 24 h.\n// The app keeps posts with an audio reel / portfolio link or a matching phrase.\nconst channels = {};\nfor (const { json: c } of $('Split channels').all()) channels[c.channelId] = c;\nconst cutoff = Date.now() - 24 * 3600 * 1000;\nconst leads = [];\nfor (const { json: m } of $input.all()) {\n  if (!m?.id || !m.author || m.author.bot || !m.content) continue;\n  if (Date.parse(m.timestamp) < cutoff) continue;\n  const ch = channels[m.channel_id];\n  if (!ch) continue;\n  leads.push({\n    source: 'discord',\n    externalId: m.id,\n    url: `https://discord.com/channels/${ch.guildId}/${m.channel_id}/${m.id}`,\n    title: m.content.split('\\n')[0].slice(0, 200),\n    text: m.content.slice(0, 4000),\n    author: m.author.global_name || m.author.username,\n    community: `#${ch.label}`,\n    postedAt: m.timestamp,\n  });\n}\nif (!leads.length) return [];\nreturn [{ json: { leads: leads.slice(0, 50) } }];\n"
+      },
+      "id": "f1879dac-43bf-47e1-b54e-2f031b4e3d22",
+      "name": "Build leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.siteUrl }}/api/automation/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ leads: $json.leads }) }}"
+      },
+      "id": "fcff56f3-f4f1-4852-8639-4d8d00fc64d9",
+      "name": "Send leads to AUXDROP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AUXDROP automation token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "e68d8f57-989e-4113-9d15-11c1b60a7dad",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eb0c98e4-eef3-485e-93e9-a23e05604a19",
+      "name": "Any new leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.alert, allowed_mentions: { parse: [] } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "bee1976b-f704-410f-bc7c-9e562d776c7f",
+      "name": "Alert on Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Discord channel intake (every 30 min, optional)\nReads recent messages in #for-hire / #portfolio style channels **only in servers whose moderators invited your bot** (credential: **Discord bot token**, Header Auth: `Authorization` = `Bot <token>`; enable the Message Content intent in the Discord developer portal).\n\nNever posts or DMs. Leads go to /admin/leads; you reach out by hand if it fits the server's rules.\n\nEdit **Config**: channels as `guildId/channelId/label`, comma-separated.",
+        "height": 320,
+        "width": 620
+      },
+      "id": "0f4c24ec-d301-412e-a7a6-dee1c2fc6fd1",
+      "name": "Note 9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Split channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split channels": {
+      "main": [
+        [
+          {
+            "node": "Read recent messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read recent messages": {
+      "main": [
+        [
+          {
+            "node": "Build leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build leads": {
+      "main": [
+        [
+          {
+            "node": "Send leads to AUXDROP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send leads to AUXDROP": {
+      "main": [
+        [
+          {
+            "node": "Any new leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new leads?": {
+      "main": [
+        [
+          {
+            "node": "Alert on Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -7,6 +7,7 @@ import clsx from "clsx";
 const TABS = [
   { href: "/admin", label: "Reports" },
   { href: "/admin/challenges", label: "Challenges" },
+  { href: "/admin/leads", label: "Leads" },
 ];
 
 export function AdminTabs() {

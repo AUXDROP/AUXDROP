@@ -3,6 +3,7 @@ import { getSupabasePublicConfig } from "@/lib/env";
 import { getBackendMode, hasSupabaseSecretKey } from "@/lib/backend";
 import { stripeEnv } from "@/lib/commerce/stripe";
 import { paymentsMode } from "@/lib/commerce/gateway";
+import { automationToken } from "@/lib/marketing/backend";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export function GET() {
     stripeWebhookConfigured: !!stripeEnv().webhookSecret,
     stripeProPrices: [stripeEnv().proPriceId && "month", stripeEnv().proYearlyPriceId && "year"].filter(Boolean),
     payments: paymentsMode(),
+    // n8n marketing workflows (AUTOMATION_API_TOKEN, 32+ characters).
+    automationConfigured: !!automationToken(),
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
   });
 }

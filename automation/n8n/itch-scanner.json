@@ -1,0 +1,330 @@
+{
+  "name": "AUXDROP: itch.io audio pack scanner",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "986f655f-f911-4b6d-9f5d-356538530799",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "47dea4f1-84bd-4710-9d16-e00a1debec84",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2bda0a9-cfc1-4af3-8a68-ba5f4938b022",
+              "name": "siteUrl",
+              "value": "https://auxdrop.com",
+              "type": "string"
+            },
+            {
+              "id": "f32a194f-9312-4c00-8f79-2b5bae00b007",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "721239b7-804c-4682-9842-a601ec8e39d1",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://itch.io/game-assets/newest/tag-sound-effects.xml",
+        "options": {}
+      },
+      "id": "71996914-0f97-41f7-b779-954fe8f84ff2",
+      "name": "itch.io: newest sound effects",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://itch.io/game-assets/newest/tag-music.xml",
+        "options": {}
+      },
+      "id": "806f73d6-e09c-43a5-9f8e-7986b7fdd420",
+      "name": "itch.io: newest music",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "538c0abb-4c5a-4cf7-9a89-07fdc7a6a060",
+      "name": "Merge feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// itch.io RSS items -> raw leads. Only public listing data: title, description, page link.\n// No profile scraping and no email harvesting: the creator is contacted (by a person)\n// through whatever channel they list publicly on their page.\nconst cutoff = Date.now() - 72 * 3600 * 1000;\nconst leads = [];\nconst seen = new Set();\nfor (const { json: it } of $input.all()) {\n  const link = String(it.link ?? '').replace(/^http:/, 'https:');\n  if (!/^https:\\/\\/[a-z0-9-]+\\.itch\\.io\\//i.test(link) || seen.has(link)) continue;\n  const posted = Date.parse(it.isoDate ?? it.pubDate ?? '');\n  if (posted && posted < cutoff) continue;\n  seen.add(link);\n  const sub = link.match(/^https:\\/\\/([a-z0-9-]+)\\.itch\\.io\\//i)[1];\n  leads.push({\n    source: 'itch',\n    externalId: link.slice(0, 200),\n    url: link,\n    title: String(it.title ?? ''),\n    text: String(it.content ?? it.description ?? it.contentSnippet ?? '').slice(0, 4000),\n    author: sub,\n    authorUrl: `https://${sub}.itch.io`,\n    community: 'itch.io game assets',\n    postedAt: posted ? new Date(posted).toISOString() : null,\n  });\n}\nif (!leads.length) return [];\nreturn [{ json: { leads: leads.slice(0, 50) } }];\n"
+      },
+      "id": "c68943e3-ad28-43b4-8114-edc8106ae0dd",
+      "name": "Build leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.siteUrl }}/api/automation/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ leads: $json.leads }) }}"
+      },
+      "id": "8e8396ef-fc22-41fe-a81f-5615d72b9d73",
+      "name": "Send leads to AUXDROP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "AUXDROP automation token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "54904299-9057-4e17-886b-366d2bab0ea2",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dfead796-2fac-4717-8039-c9dfcefd5dbb",
+      "name": "Any new leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.alert, allowed_mentions: { parse: [] } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "4b680cb1-30ab-4c23-9565-d5d2a3eac132",
+      "name": "Alert on Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## itch.io scanner (hourly)\nReads itch.io's public RSS feeds for new audio game assets (add `.xml` to any itch.io browse URL to watch another tag).\n\nAUXDROP keeps packs shipped as raw WAV/ZIP without engine project files and drops the rest.\n\n**No emails are collected and nothing is sent.** A person reviews each lead at /admin/leads and, if it fits, contacts the creator through a channel they list publicly.\n\nEdit **Config**: siteUrl, discordWebhookUrl.",
+        "height": 320,
+        "width": 600
+      },
+      "id": "02b5e7e9-7c79-4c36-8f82-c688c62faa25",
+      "name": "Note 10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "itch.io: newest sound effects",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "itch.io: newest music",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "itch.io: newest sound effects": {
+      "main": [
+        [
+          {
+            "node": "Merge feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "itch.io: newest music": {
+      "main": [
+        [
+          {
+            "node": "Merge feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge feeds": {
+      "main": [
+        [
+          {
+            "node": "Build leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build leads": {
+      "main": [
+        [
+          {
+            "node": "Send leads to AUXDROP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send leads to AUXDROP": {
+      "main": [
+        [
+          {
+            "node": "Any new leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new leads?": {
+      "main": [
+        [
+          {
+            "node": "Alert on Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
