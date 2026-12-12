@@ -104,6 +104,8 @@ export interface CreatorSummary {
   username: string;
   displayName: string;
   roles: CreatorRole[];
+  /** Creator Pro (set only where discovery shows the Pro marker: search, directory, studios). */
+  isPro?: boolean;
 }
 
 export interface AudioSource {
@@ -169,6 +171,8 @@ export interface PlayableTrack {
   creatorName: string;
   coverImageUrl: string;
   sources: AudioSource[];
+  /** Project id for anonymous play counts (Creator Pro analytics); unset for challenge entries. */
+  statsProjectId?: string;
 }
 
 export interface ExternalLink {
@@ -195,6 +199,8 @@ export interface CreatorProfile {
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
   openToWork: boolean;
+  /** Creator Pro (set only where discovery shows the Pro marker). */
+  isPro?: boolean;
 }
 
 /** A row in the /creators directory. */

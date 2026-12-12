@@ -7,6 +7,7 @@ import { useAudioStore } from "@/components/audio/audio-store";
 import { PauseIcon, PlayIcon } from "@/components/audio/icons";
 import { effectiveGains, playheadPosition, type StemChannel } from "@/lib/audio/stem-mix";
 import { formatDuration } from "@/lib/validation/audio";
+import { sendStat } from "@/lib/analytics/beacon";
 import { acquireAudioContext, disposeEngine, releaseAudioContext, suspendIdle } from "@/lib/audio/web-audio";
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -42,6 +43,7 @@ export function StemMixer({
   stems,
   defaultLoop = true,
   specs = [],
+  statsProjectId,
 }: {
   ownerId: string;
   title: string;
@@ -49,6 +51,8 @@ export function StemMixer({
   defaultLoop?: boolean;
   /** Creator-declared spec chips (loop, format, channels, tools) shown with the mixer. */
   specs?: string[];
+  /** Project id for the anonymous audition count (Creator Pro analytics). */
+  statsProjectId?: string;
 }) {
   const ordered = useMemo(() => [...stems].sort((a, b) => a.sortOrder - b.sortOrder), [stems]);
   const [status, setStatus] = useState<Status>("idle");
@@ -142,6 +146,7 @@ export function StemMixer({
       e.startedAt = at - from;
       claimStems(ownerId);
       setPlaying(true);
+      sendStat("audition", statsProjectId);
       const tick = () => {
         const cur = engine.current;
         if (!cur) return;
@@ -150,7 +155,7 @@ export function StemMixer({
       };
       raf.current = requestAnimationFrame(tick);
     },
-    [stopSources, claimStems, releaseStems, ownerId],
+    [stopSources, claimStems, releaseStems, ownerId, statsProjectId],
   );
 
   const load = useCallback(async () => {

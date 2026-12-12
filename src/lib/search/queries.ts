@@ -1,11 +1,13 @@
 import "server-only";
-import type { CreatorProfile, CreatorRole, ExploreProject, GameAudioDetails, PackSummary, SearchHit } from "../types";
+import type { CreatorProfile, CreatorRole, CreatorSummary, ExploreProject, GameAudioDetails, PackSummary, SearchHit } from "../types";
 import { ROLE_LABELS } from "../types";
 import { getBackendMode } from "../backend";
 import { createSupabasePublicClient } from "../supabase/server";
 import { getLocalCreatorProfiles, getLocalProjectDetails, toExploreProject } from "../projects/local-source";
 import { getProjectsByIds, profileImageUrl } from "../projects/queries";
-import { MIN_QUERY_LENGTH, SEARCH_THRESHOLD, normalizeQuery, scoreFields } from "./fuzzy";
+import { MIN_QUERY_LENGTH, normalizeQuery, scoreFields } from "./fuzzy";
+import { boostedScore } from "./pro-boost";
+import { isLocalPro } from "../commerce/local-store";
 import { getLocalPackDetails, toPackSummary } from "../packs/local-source";
 import { getPacksByIds, type PackListItem } from "../packs/queries";
 
@@ -21,6 +23,11 @@ export function scorePack(q: string, p: PackSummary): number {
 }
 
 const LIMIT = 24;
+
+/** Marks the result's creator as Pro (for the small Pro marker on cards). */
+function withCreatorPro<T extends { creator: CreatorSummary }>(x: T, pro: boolean): T {
+  return pro ? { ...x, creator: { ...x.creator, isPro: true } } : x;
+}
 
 /** Same weights as search_catalog() (migration 3, game fields added in migration 5). */
 export function scoreProject(q: string, p: ExploreProject): number {
@@ -53,17 +60,28 @@ function gameFieldScore(nq: string, q: string, g: GameAudioDetails | undefined):
   );
 }
 
+/**
+ * Keeps matches that pass the threshold, adds the Creator Pro boost, and returns
+ * the top LIMIT (same as search_catalog(), migration 20261216000000).
+ */
+export function rankHits<T>(xs: { score: number; item: T }[], isPro: (item: T) => boolean) {
+  return xs
+    .map((x) => ({ item: x.item, pro: isPro(x.item), score: boostedScore(x.score, isPro(x.item)) }))
+    .filter((x): x is { item: T; pro: boolean; score: number } => x.score !== null)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, LIMIT);
+}
+
 /** In-memory fuzzy search (local/seed data). Description only counts as a substring hit, like the SQL. */
 export function searchLocal(
   q: string,
   projects: ExploreProject[],
   creators: CreatorProfile[],
+  isPro: (creatorId: string) => boolean = () => false,
 ) {
-  const top = <T>(xs: { score: number; item: T }[]) =>
-    xs.filter((x) => x.score > SEARCH_THRESHOLD).sort((a, b) => b.score - a.score).slice(0, LIMIT);
   const nq = normalizeQuery(q);
   return {
-    projects: top(
+    projects: rankHits(
       projects.map((p) => ({
         item: p,
         score: Math.max(
@@ -72,8 +90,12 @@ export function searchLocal(
           gameFieldScore(nq, q, p.gameAudio),
         ),
       })),
+      (p) => isPro(p.creator.id),
     ),
-    creators: top(creators.map((c) => ({ item: c, score: scoreCreator(q, c) }))),
+    creators: rankHits(
+      creators.map((c) => ({ item: c, score: scoreCreator(q, c) })),
+      (c) => isPro(c.id),
+    ),
   };
 }
 
@@ -85,19 +107,19 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
   const supabase = await createSupabasePublicClient();
   if (!supabase) {
     const includeLocal = getBackendMode() === "local";
+    const isPro = (id: string) => includeLocal && isLocalPro(id);
     const details = getLocalProjectDetails(includeLocal).map(toExploreProject);
-    const r = searchLocal(q, details, getLocalCreatorProfiles(includeLocal));
-    const packs = getLocalPackDetails(includeLocal)
-      .map(toPackSummary)
-      .map((p) => ({ p, score: scorePack(q, p) }))
-      .filter((x) => x.score > SEARCH_THRESHOLD)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, LIMIT)
-      .map((x) => x.p);
+    const r = searchLocal(q, details, getLocalCreatorProfiles(includeLocal), isPro);
+    const packs = rankHits(
+      getLocalPackDetails(includeLocal)
+        .map(toPackSummary)
+        .map((p) => ({ item: p, score: scorePack(q, p) })),
+      (p) => isPro(p.creator.id),
+    ).map((x) => withCreatorPro(x.item, x.pro));
     return {
       packs,
-      projects: r.projects.map((x) => ({ kind: "project", score: x.score, project: x.item })),
-      creators: r.creators.map((x) => ({ kind: "creator", score: x.score, creator: x.item })),
+      projects: r.projects.map((x) => ({ kind: "project", score: x.score, project: withCreatorPro(x.item, x.pro) })),
+      creators: r.creators.map((x) => ({ kind: "creator", score: x.score, creator: { ...x.item, isPro: x.pro } })),
     };
   }
 
@@ -106,8 +128,9 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
     console.error("[search] search_catalog failed:", error?.message);
     return { projects: [], creators: [], packs: [] };
   }
-  const rows = data as { kind: "project" | "creator" | "pack"; id: string; score: number }[];
+  const rows = data as { kind: "project" | "creator" | "pack"; id: string; score: number; pro?: boolean }[];
   const score = new Map(rows.map((r) => [r.id, r.score]));
+  const pro = new Set(rows.filter((r) => r.pro === true).map((r) => r.id));
   const projectIds = rows.filter((r) => r.kind === "project").map((r) => r.id);
   const creatorIds = rows.filter((r) => r.kind === "creator").map((r) => r.id);
 
@@ -140,11 +163,11 @@ export async function searchCatalog(raw: string): Promise<{ projects: SearchHit[
     ]),
   );
   return {
-    packs,
-    projects: projects.map((p) => ({ kind: "project", score: score.get(p.id) ?? 0, project: p })),
+    packs: packs.map((p) => withCreatorPro(p, pro.has(p.id))),
+    projects: projects.map((p) => ({ kind: "project", score: score.get(p.id) ?? 0, project: withCreatorPro(p, pro.has(p.id)) })),
     creators: creatorIds
       .map((id) => creatorsById.get(id))
       .filter((c): c is CreatorProfile => !!c)
-      .map((c) => ({ kind: "creator", score: score.get(c.id) ?? 0, creator: c })),
+      .map((c) => ({ kind: "creator", score: score.get(c.id) ?? 0, creator: { ...c, isPro: pro.has(c.id) } })),
   };
 }

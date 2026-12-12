@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CreatorDirectoryEntry } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/types";
 import { OpenToWorkBadge } from "./OpenToWorkBadge";
+import { ProMarker } from "./ProMarker";
 import { Avatar } from "@/components/profile/Avatar";
 import { skipOptimizer } from "@/lib/image";
 import { compactNumber, showcaseCreator } from "@/lib/seed/showcase";
@@ -31,6 +32,7 @@ export function CreatorCard({ creator }: { creator: CreatorDirectoryEntry }) {
           <h2 className="font-display flex items-center gap-1.5 text-lg font-semibold">
             <Link href={`/u/${creator.username}`} className="truncate hover:underline">{creator.displayName}</Link>
             {showcase?.verified && <VerifiedBadge className="h-4 w-4" />}
+            {creator.isPro && <ProMarker />}
           </h2>
           <p className="line-clamp-1 text-sm text-ax-silver">
             {creator.roles.length > 0 ? creator.roles.slice(0, 2).map((r) => ROLE_LABELS[r]).join(" • ") : `@${creator.username}`}

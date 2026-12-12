@@ -304,6 +304,17 @@ export interface LocalStore {
   payouts: Map<string, { stripeAccountId: string; chargesEnabled: boolean; payoutsEnabled: boolean; detailsSubmitted: boolean }>;
   plans: Map<string, { plan: "free" | "pro"; status: PlanStatus; stripeCustomerId: string | null; stripeSubscriptionId: string | null; currentPeriodEnd: string | null }>;
   commissions: Map<string, LocalCommission>;
+  /** Mirrors public.creator_stats_daily, keyed `${subjectId}|${day}|${metric}`. No viewer identity. */
+  stats: Map<string, LocalStatRow>;
+}
+
+/** Mirrors a public.creator_stats_daily row (migration 20261216000000). */
+export interface LocalStatRow {
+  creatorId: string;
+  day: string;
+  metric: "play" | "audition" | "pack_view" | "store_click";
+  subjectId: string;
+  count: number;
 }
 
 /** Hard cap on bytes held in memory across all local uploads. */
@@ -336,6 +347,7 @@ export function localStore(): LocalStore {
       payouts: new Map(),
       plans: new Map(),
       commissions: new Map(),
+      stats: new Map(),
     };
   }
   // A dev server that started before Slice 4 keeps its old store across hot reloads.
@@ -353,6 +365,7 @@ export function localStore(): LocalStore {
   st.payouts ??= new Map();
   st.plans ??= new Map();
   st.commissions ??= new Map();
+  st.stats ??= new Map();
   return st;
 }
 
@@ -378,6 +391,7 @@ export function resetLocalStore(): void {
   s.payouts.clear();
   s.plans.clear();
   s.commissions.clear();
+  s.stats.clear();
 }
 
 export const hiddenKey = (targetType: string, id: string) => `${targetType}:${id}`;
