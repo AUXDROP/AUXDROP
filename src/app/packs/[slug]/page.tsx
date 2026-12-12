@@ -1,3 +1,4 @@
+import { getCreatorHourlyRate } from "@/lib/projects/queries";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,6 +54,7 @@ export default async function PackPage({ params }: { params: Params }) {
   if (!pack) notFound();
   const [user, admin] = await Promise.all([getCurrentUser(), getAdminContext()]);
   const isOwner = user?.id === pack.creator.id;
+  const hourlyRateUsd = await getCreatorHourlyRate(pack.creator.username);
   const isSample = SEED_PACKS.some((p) => p.id === pack.id);
   const store = safeStoreUrl(pack.storeUrl);
   const [sale, owned] = await Promise.all([getPackSale(pack.id), user ? ownsPack(user.id, pack.id) : Promise.resolve(false)]);
@@ -118,6 +120,7 @@ export default async function PackPage({ params }: { params: Params }) {
                     displayName: pack.creator.displayName,
                     signedIn: !!user,
                     isSelf: isOwner,
+                    hourlyRateUsd,
                     packSlug: pack.slug,
                     packTitle: pack.title,
                   },

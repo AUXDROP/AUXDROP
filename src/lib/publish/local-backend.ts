@@ -297,7 +297,11 @@ export function createLocalPublishBackend(userId: string): PublishBackend {
       prof.location = row.location;
       prof.roles = row.roles as never;
       prof.externalLinks = row.external_links;
+      if (row.hourly_rate_usd !== null && !(Number.isInteger(row.hourly_rate_usd) && row.hourly_rate_usd >= 1 && row.hourly_rate_usd <= 1000)) {
+        return { ok: false, error: "Some profile details are out of range. Check the form and try again." };
+      }
       prof.openToWork = row.open_to_work;
+      prof.hourlyRateUsd = row.hourly_rate_usd;
       if (row.avatar_url !== undefined) prof.avatarPath = row.avatar_url;
       if (row.banner_url !== undefined) prof.bannerPath = row.banner_url;
       return { ok: true, previous };

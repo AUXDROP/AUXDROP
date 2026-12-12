@@ -50,6 +50,9 @@ export type LayoutFile = Pick<
   | "loopEndSample"
   | "fileSizeBytes"
   | "sortOrder"
+  | "bpm"
+  | "musicalKey"
+  | "tags"
 >;
 
 export type LayoutEntry = { path: string; text: string } | { path: string; fileId: string };
@@ -114,7 +117,7 @@ function csvCell(v: string | number | boolean | null): string {
 }
 
 function ucsSheet(pack: LayoutPack, placed: Placed[], pathFor: (p: Placed) => string): string {
-  const head = ["Filename", "Path", "CatID", "FXName", "CreatorID", "SourceID", "Loop", "LoopStartSample", "LoopEndSample", "DurationSec", "SampleRate", "BitDepth", "Channels"];
+  const head = ["Filename", "Path", "CatID", "FXName", "CreatorID", "SourceID", "Loop", "LoopStartSample", "LoopEndSample", "DurationSec", "SampleRate", "BitDepth", "Channels", "BPM", "Key", "Keywords"];
   const creatorId = pascalName(pack.creatorUsername).slice(0, 16).toUpperCase();
   const sourceId = pascalName(pack.slug).slice(0, 24);
   const rows = placed.map((p) =>
@@ -132,6 +135,9 @@ function ucsSheet(pack: LayoutPack, placed: Placed[], pathFor: (p: Placed) => st
       p.file.sampleRateHz,
       p.file.bitDepth,
       p.file.channels,
+      p.file.bpm ?? null,
+      p.file.musicalKey ?? null,
+      (p.file.tags ?? []).join(", ") || null,
     ]
       .map(csvCell)
       .join(","),
@@ -155,6 +161,9 @@ function manifest(pack: LayoutPack, target: PackageTarget, placed: Placed[], pat
         sampleRateHz: p.file.sampleRateHz,
         bitDepth: p.file.bitDepth,
         channels: p.file.channels,
+        bpm: p.file.bpm ?? undefined,
+        key: p.file.musicalKey ?? undefined,
+        tags: p.file.tags?.length ? p.file.tags : undefined,
         loop: p.file.loopable
           ? {
               startSample: p.file.loopStartSample ?? 0,
@@ -210,6 +219,7 @@ function readme(pack: LayoutPack, target: PackageTarget, count: number): string 
     "",
     "metadata/ucs.csv: one row per file (UCS fields, loop points, format).",
     "metadata/manifest.json: the same, plus the license.",
+    "SHA256SUMS.txt: a SHA-256 checksum of every file. From this folder run `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`).",
     "",
   ].join("\n");
 }

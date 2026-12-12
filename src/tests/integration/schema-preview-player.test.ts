@@ -93,4 +93,77 @@ describe.skipIf(!url)("preview player schema", () => {
     const { rows } = await db.query("select count(*)::int as n from audio_media where variant <> 'stem' and waveform_peaks is null and project_id::text like '00000000-0000-4000-b000-%'");
     expect(rows[0].n).toBe(0);
   });
+
+  it("profiles.hourly_rate_usd accepts 1..1000 or null", async () => {
+    await as(NIGHTSHIFT, async () => {
+      await db.query("update profiles set hourly_rate_usd = 65 where id = $1", [NIGHTSHIFT]);
+      await db.query("update profiles set hourly_rate_usd = null where id = $1", [NIGHTSHIFT]);
+    });
+    for (const bad of [0, 1001]) {
+      await as(NIGHTSHIFT, async () => {
+        await expect(db.query("update profiles set hourly_rate_usd = $2 where id = $1", [NIGHTSHIFT, bad])).rejects.toThrow(/profiles_hourly_rate/);
+      });
+    }
+  });
+
+  describe("apply_pack_file_metadata()", () => {
+    async function withFiles<T>(fn: (pack: { id: string; creator_id: string }, ids: string[]) => Promise<T>) {
+      await db.query("begin");
+      try {
+        const { rows } = await db.query("select id, creator_id from packs order by created_at limit 1");
+        const pack = rows[0];
+        const ids: string[] = [];
+        for (const name of ["A.wav", "B.wav"]) {
+          const id = randomUUID();
+          await db.query(
+            `insert into pack_files (id, pack_id, creator_id, storage_path, original_name, display_name, file_size_bytes, duration_seconds, sample_rate_hz, bit_depth, channels)
+             values ($1, $2, $3, $4, $5, $5, 1000, 1, 48000, 24, 2)`,
+            [id, pack.id, pack.creator_id, `${pack.creator_id}/${pack.id}/${id}.wav`, name],
+          );
+          ids.push(id);
+        }
+        await db.query("set local role authenticated");
+        await db.query("select set_config('request.jwt.claim.sub', $1, true)", [pack.creator_id]);
+        return await fn(pack, ids);
+      } finally {
+        await db.query("rollback");
+      }
+    }
+    const apply = (pack: string, rows: unknown) => db.query("select apply_pack_file_metadata($1, $2::jsonb) as n", [pack, JSON.stringify(rows)]);
+
+    it("updates only the given fields of every row", async () => {
+      await withFiles(async (pack, [a, b]) => {
+        const r = await apply(pack.id, [
+          { id: a, display_name: "Alpha", bpm: 120, musical_key: "C", tags: ["ui", "click"] },
+          { id: b, folder: "Loops", loopable: true, ucs_cat_id: null },
+        ]);
+        expect(r.rows[0].n).toBe(2);
+        const { rows } = await db.query("select display_name, folder, bpm, musical_key, tags, loopable from pack_files where id = any($1) order by original_name", [[a, b]]);
+        expect(rows[0]).toMatchObject({ display_name: "Alpha", folder: "", bpm: 120, musical_key: "C", tags: ["ui", "click"], loopable: false });
+        expect(rows[1]).toMatchObject({ display_name: "B.wav", folder: "Loops", bpm: null, tags: [], loopable: true });
+      });
+    });
+
+    it("is all-or-nothing: one bad row rolls back the rest", async () => {
+      await withFiles(async (pack, [a, b]) => {
+        await db.query("savepoint s");
+        await expect(apply(pack.id, [{ id: a, display_name: "Alpha" }, { id: b, bpm: 9000 }])).rejects.toThrow(/pack_files_bpm/);
+        await db.query("rollback to savepoint s");
+        await expect(apply(pack.id, [{ id: a, display_name: "Alpha" }, { id: randomUUID(), display_name: "Ghost" }])).rejects.toThrow(/not in this pack/);
+        await db.query("rollback to savepoint s");
+        await expect(apply(pack.id, [{ id: a, tags: ["BAD!"] }])).rejects.toThrow(/pack_files_tags/);
+        await db.query("rollback to savepoint s");
+        const { rows } = await db.query("select display_name from pack_files where id = $1", [a]);
+        expect(rows[0].display_name).toBe("A.wav");
+      });
+    });
+
+    it("refuses someone else's pack", async () => {
+      await withFiles(async (pack, [a]) => {
+        const other = pack.creator_id === NIGHTSHIFT ? "00000000-0000-4000-a000-000000000002" : NIGHTSHIFT;
+        await db.query("select set_config('request.jwt.claim.sub', $1, true)", [other]);
+        await expect(apply(pack.id, [{ id: a, display_name: "Mine" }])).rejects.toThrow(/own packs/);
+      });
+    });
+  });
 });

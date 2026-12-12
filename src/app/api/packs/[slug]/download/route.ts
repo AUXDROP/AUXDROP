@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getSiteUrl } from "@/lib/env";
 import { limiter } from "@/lib/rate-limit";
 import { PACKAGE_TARGETS, buildLayout, type PackageTarget } from "@/lib/packaging/layouts";
-import { zipStream } from "@/lib/packaging/zip";
+import { sha256OfStream, zipStream } from "@/lib/packaging/zip";
 import { loadPackDownload } from "@/lib/pack-files/download";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +49,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const layout = buildLayout(target as PackageTarget, { ...dl.pack, order: dl.order, siteUrl: getSiteUrl() }, dl.files);
   const byId = new Map(dl.files.map((f) => [f.id, f]));
   const enc = new TextEncoder();
-  const stream = zipStream(
-    layout.entries.map((e) => ({
-      path: e.path,
-      data: "text" in e ? async () => enc.encode(e.text) : () => dl.read(byId.get(e.fileId)!.storagePath),
-    })),
-  );
+  // Deterministic archive (fixed timestamps) with a SHA256SUMS.txt of every entry inside.
+  const build = () =>
+    zipStream(
+      layout.entries.map((e) => ({
+        path: e.path,
+        data: "text" in e ? async () => enc.encode(e.text) : () => dl.read(byId.get(e.fileId)!.storagePath),
+      })),
+      { checksumsPath: `${layout.root}/SHA256SUMS.txt` },
+    );
+  // ?checksum=1: the SHA-256 of the whole .zip this buyer gets for this layout (`sha256sum -c` format).
+  if (request.nextUrl.searchParams.get("checksum") === "1") {
+    const hash = await sha256OfStream(build());
+    return new NextResponse(`${hash}  ${layout.root}.zip\n`, { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  const stream = build();
   return new NextResponse(stream, {
     headers: { ...headers, "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${layout.root}.zip"` },
   });

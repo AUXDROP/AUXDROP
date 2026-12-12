@@ -56,6 +56,11 @@ export function NowPlayingBar() {
                 <span className="ml-2 rounded-full border border-status-success/40 bg-status-success/10 px-2 py-0.5 text-xs font-semibold text-status-success">
                   {hire.packSlug ? "Takes custom work" : "Open to work"}
                 </span>
+                {hire.hourlyRateUsd ? (
+                  <span className="ml-2 text-xs text-ax-silver" data-testid="hire-drawer-rate">
+                    Rate: <span className="tabular font-semibold text-ax-white">${hire.hourlyRateUsd}/hr</span>
+                  </span>
+                ) : null}
               </p>
               <p className="mt-0.5 truncate text-xs text-ax-silver">
                 Want something like {hire.packTitle ? `the ${hire.packTitle} pack` : `“${hire.projectTitle ?? track.title}”`}? Send a brief; they reply with a quote.

@@ -134,12 +134,20 @@ export function createSupabasePublishBackend(userClient: SupabaseClient, userId:
     },
     async updateProfile(row) {
       const { data: before } = await userClient.from("profiles").select("avatar_url, banner_url").eq("id", userId).maybeSingle();
-      const { error } = await userClient.from("profiles").update(row).eq("id", userId);
+      let { error } = await userClient.from("profiles").update(row).eq("id", userId);
+      // Before migration 20261217000000 is applied the column doesn't exist: save the rest.
+      if (error && /hourly_rate_usd/.test(error.message) && row.hourly_rate_usd === null) {
+        const { hourly_rate_usd: _skip, ...rest } = row;
+        void _skip;
+        ({ error } = await userClient.from("profiles").update(rest).eq("id", userId));
+      }
       if (error) {
         console.error("[profile] update failed:", error.message);
         return {
           ok: false,
-          error: /check constraint/i.test(error.message)
+          error: /hourly_rate_usd/.test(error.message)
+            ? "Hourly rates aren't available yet. Clear the rate and save again."
+            : /check constraint/i.test(error.message)
             ? "Some profile details are out of range. Check the form and try again."
             : "Couldn't save your profile. Please try again.",
         };

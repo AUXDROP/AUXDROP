@@ -79,6 +79,14 @@ export function createSupabasePackFileBackend(client: SupabaseClient, userId: st
       if (error || !data) return { ok: false, error: error ? friendlyPackFileError(error.message) : "File not found." };
       return { ok: true };
     },
+    async applyMetadata(packId, patches) {
+      const { error } = await client.rpc("apply_pack_file_metadata", { p_pack: packId, p_rows: patches });
+      if (error) {
+        console.error("[pack-files] metadata import failed:", error.message);
+        return { ok: false, error: friendlyPackFileError(error.message) };
+      }
+      return { ok: true };
+    },
     async deleteFile(id) {
       const { data, error } = await client.from("pack_files").delete().eq("id", id).eq("creator_id", userId).select("storage_path").maybeSingle();
       if (error || !data) return { ok: false, error: "File not found." };

@@ -30,6 +30,9 @@ export function localPackFiles(packId: string): PackFile[] {
       loopStartSample: f.loopStartSample,
       loopEndSample: f.loopEndSample,
       sortOrder: f.sortOrder,
+      bpm: f.bpm ?? null,
+      musicalKey: f.musicalKey ?? null,
+      tags: f.tags ?? [],
     }));
 }
 
@@ -119,6 +122,26 @@ export function createLocalPackFileBackend(userId: string): PackFileBackend {
       f.ucsCatId = patch.ucs_cat_id;
       f.loopable = patch.loopable;
       f.sortOrder = patch.sort_order;
+      return { ok: true };
+    },
+    async applyMetadata(packId, patches) {
+      // Same all-or-nothing rule as apply_pack_file_metadata(): check every row first.
+      if (!own(packId)) return { ok: false, error: "Pack not found." };
+      for (const p of patches) {
+        const f = s.packFiles.get(p.id);
+        if (!f || f.packId !== packId) return { ok: false, error: "Some details are out of range. Check and try again." };
+      }
+      for (const p of patches) {
+        const f = s.packFiles.get(p.id)!;
+        if (p.display_name !== undefined) f.displayName = p.display_name;
+        if (p.folder !== undefined) f.folder = p.folder;
+        if (p.ucs_cat_id !== undefined) f.ucsCatId = p.ucs_cat_id;
+        if (p.loopable !== undefined) f.loopable = p.loopable;
+        if (p.sort_order !== undefined) f.sortOrder = p.sort_order;
+        if (p.bpm !== undefined) f.bpm = p.bpm;
+        if (p.musical_key !== undefined) f.musicalKey = p.musical_key;
+        if (p.tags !== undefined) f.tags = p.tags;
+      }
       return { ok: true };
     },
     async deleteFile(id) {

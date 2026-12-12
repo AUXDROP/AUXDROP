@@ -22,7 +22,22 @@ export const profileSchema = z.object({
   externalLinks: z.array(externalLinkSchema).max(8, "Up to 8 links").default([]),
   /** Shown as an "Open to work" badge and used by the /creators filter. */
   openToWork: z.boolean().default(false),
+  /** Optional hourly rate in whole US dollars (profiles.hourly_rate_usd CHECK 1..1000). */
+  hourlyRateUsd: z
+    .number({ message: "Enter a whole number of dollars" })
+    .int("Whole dollars only")
+    .min(1, "$1 to $1,000 per hour")
+    .max(1000, "$1 to $1,000 per hour")
+    .nullable()
+    .default(null),
 });
+
+/** "65", "$65", " 65 " -> 65; "" -> null; anything else -> NaN (fails validation with a clear message). */
+export function parseHourlyRate(input: string): number | null {
+  const t = input.trim().replace(/^\$/, "").replace(/\/h(ou)?r$/i, "").trim();
+  if (!t) return null;
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+}
 export type ProfileInput = z.infer<typeof profileSchema>;
 
 const imageDescriptor = z.object({

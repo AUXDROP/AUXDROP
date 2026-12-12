@@ -44,6 +44,7 @@ export interface LocalProfile {
   avatarPath?: string | null;
   bannerPath?: string | null;
   openToWork: boolean;
+  hourlyRateUsd?: number | null;
   createdAt: string;
 }
 
@@ -223,6 +224,9 @@ export interface LocalPackFile {
   loopStartSample: number | null;
   loopEndSample: number | null;
   sortOrder: number;
+  bpm?: number | null;
+  musicalKey?: string | null;
+  tags?: string[];
   createdAt: string;
 }
 

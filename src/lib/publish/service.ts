@@ -120,6 +120,7 @@ export interface ProfileRow {
   roles: string[];
   external_links: { label: string; url: string }[];
   open_to_work: boolean;
+  hourly_rate_usd: number | null;
   /** Omitted = unchanged; null = cleared. */
   avatar_url?: string | null;
   banner_url?: string | null;

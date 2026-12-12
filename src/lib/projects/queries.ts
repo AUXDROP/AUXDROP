@@ -128,6 +128,7 @@ export async function getCreatorPortfolio(
     roles: p.roles as CreatorRole[],
     externalLinks: (p.external_links ?? []) as ExternalLink[],
     openToWork: p.open_to_work === true,
+    hourlyRateUsd: typeof p.hourly_rate_usd === "number" ? p.hourly_rate_usd : null,
   };
   const { data: rows } = await supabase
     .from("projects")
@@ -290,3 +291,15 @@ function toProjectDetail(r: ProjectRow): ProjectDetail {
 }
 
 export { publicStorageUrl };
+
+/** A creator's hourly rate (USD) for the hire drawer, or null when unset. Reads `*` so it works before the column exists. */
+export async function getCreatorHourlyRate(username: string): Promise<number | null> {
+  const handle = username.toLowerCase();
+  const supabase = await createSupabasePublicClient();
+  if (!supabase) {
+    return getLocalCreatorProfiles(getBackendMode() === "local").find((c) => c.username === handle)?.hourlyRateUsd ?? null;
+  }
+  const { data } = await supabase.from("profiles").select("*").eq("username", handle).maybeSingle();
+  const rate = (data as { hourly_rate_usd?: unknown } | null)?.hourly_rate_usd;
+  return typeof rate === "number" ? rate : null;
+}

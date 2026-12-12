@@ -35,6 +35,7 @@ function localProfiles(): CreatorProfile[] {
     roles: p.roles,
     externalLinks: p.externalLinks,
     openToWork: p.openToWork,
+    hourlyRateUsd: p.hourlyRateUsd ?? null,
   }));
 }
 

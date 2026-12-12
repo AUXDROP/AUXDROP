@@ -58,3 +58,55 @@ test.describe("preview player (waveform, loop, variation, bed, hire drawer)", ()
     await expect(page.getByTestId("project-player").getByTestId("waveform")).toHaveAttribute("data-peaks", "stored");
   });
 });
+
+test.describe("follow-ups: hourly rate, bulk metadata, zip checksums", () => {
+  test("a creator sets an hourly rate; it shows on the profile", async ({ page }) => {
+    const user = await signUp(page, "/account/profile");
+    await page.getByLabel("Hourly rate (USD, optional)").fill("0");
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText("$1 to $1,000 per hour")).toBeVisible();
+    await page.getByLabel("Hourly rate (USD, optional)").fill("65");
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page).toHaveURL(new RegExp(`/u/${user.username}`), { timeout: 15_000 });
+    await expect(page.getByTestId("profile-rate")).toHaveText("$65/hr");
+  });
+
+  test("bulk metadata: a bad CSV changes nothing; a good one updates every file; zips carry SHA256SUMS", async ({ page }) => {
+    const user = await signUp(page, "/publish");
+    await page.getByLabel("Main audio").setInputFiles({ name: "blip.wav", mimeType: "audio/wav", buffer: wav(2) });
+    await page.getByLabel("Cover artwork").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
+    await page.getByLabel("Title").fill(`Meta ${user.username.slice(-6)}`);
+    await page.getByLabel("Channel", { exact: true }).selectOption("ui_audio");
+    await page.getByLabel("Human-Performed").check();
+    await page.getByRole("button", { name: "Publish project" }).click();
+    await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
+    await page.goto("/packs/new");
+    await page.getByTestId("pack-item-toggle").first().check();
+    await page.getByTestId("pack-title").fill(`Meta Kit ${user.username.slice(-6)}`);
+    await page.getByTestId("pack-rights").check();
+    await page.getByTestId("pack-submit").click();
+    await expect(page).toHaveURL(/\/packs\/meta-kit-/, { timeout: 15_000 });
+    const packUrl = new URL(page.url()).pathname;
+    await page.goto(`${packUrl}/files`);
+    await page.getByTestId("pack-file-input").setInputFiles([
+      { name: "Confirm.wav", mimeType: "audio/wav", buffer: wav(1) },
+      { name: "Cancel.wav", mimeType: "audio/wav", buffer: wav(1) },
+    ]);
+    await expect(page.getByTestId("upload-msg")).toContainText("Added 2 files", { timeout: 15_000 });
+
+    const box = page.getByTestId("metadata-import");
+    await box.getByTestId("metadata-input").setInputFiles({ name: "meta.csv", mimeType: "text/csv", buffer: Buffer.from("file,bpm\nConfirm.wav,120\nMissing.wav,90\n") });
+    await expect(box.getByTestId("metadata-msg")).toContainText("Nothing was saved");
+    await expect(box.getByTestId("metadata-errors")).toContainText("Row 2");
+    await expect(page.getByTestId("file-bpm")).toHaveCount(0);
+
+    await box.getByTestId("metadata-input").setInputFiles({ name: "meta.csv", mimeType: "text/csv", buffer: Buffer.from("file,bpm,key,tags\nConfirm.wav,120,C,ui;confirm\nCancel.wav,90,,ui\n") });
+    await expect(box.getByTestId("metadata-msg")).toContainText("Updated 2 files");
+    await expect(page.getByTestId("file-bpm")).toHaveCount(2);
+
+    const slug = packUrl.split("/").pop()!;
+    const sum = await page.request.get(`/api/packs/${slug}/download?target=wav&checksum=1`);
+    expect(sum.status()).toBe(200);
+    expect(await sum.text()).toMatch(/^[0-9a-f]{64} {2}\S+\.zip\n$/);
+  });
+});

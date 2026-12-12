@@ -69,6 +69,7 @@ export default async function ProjectPage({ params }: { params: Params }) {
           displayName: project.creator.displayName,
           signedIn: !!viewer,
           isSelf: viewer?.id === project.creator.id,
+          hourlyRateUsd: creator.hourlyRateUsd ?? null,
           projectTitle: project.title,
           projectSlug: project.slug,
         }

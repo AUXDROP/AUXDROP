@@ -395,3 +395,86 @@ describe("hire drawer on the player bar", () => {
     expect(screen.getByTestId("hire-signin")).toBeTruthy();
   });
 });
+
+// ---- Follow-ups: metadata import parser, hourly rate parsing, checksum lines ----
+
+import { parseCsv, parseMetadataFile, validateMetadataRows, metadataTemplateCsv } from "@/lib/pack-files/metadata-import";
+import { parseHourlyRate, profileSchema } from "@/lib/validation/profile";
+import { checksumLines } from "@/lib/packaging/zip";
+
+describe("bulk metadata parser", () => {
+  const files = [
+    { id: "f1", originalName: "Click.wav" },
+    { id: "f2", originalName: "Loop.wav" },
+  ];
+  it("parses CSV with BOM, quotes, escaped quotes, commas, and CRLF", () => {
+    expect(parseCsv('﻿a,b\r\n"x, y","say ""hi"""\r\n\r\n')).toEqual([["a", "b"], ["x, y", 'say "hi"']]);
+    expect(() => parseCsv('a\n"open')).toThrow(/never closed/);
+  });
+  it("rejects unknown columns, a missing file column, and empty files", () => {
+    const r = parseMetadataFile("name,colour\nA,red\n", "m.csv");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.map((e) => e.message).join(" ")).toMatch(/Unknown column "colour".*needs a "file" column/);
+    expect(parseMetadataFile("file\n", "m.csv").ok).toBe(false);
+    expect(parseMetadataFile("{oops", "manifest.json").ok).toBe(false);
+    expect(parseMetadataFile('{"files": [1]}', "manifest.json").ok).toBe(false);
+  });
+  it("validates every field and reports each bad row", () => {
+    const r = parseMetadataFile(
+      JSON.stringify([
+        { file: "Click.wav", name: "", folder: "../x", ucs: "bad id", loop: "maybe", order: 1000, bpm: 10, key: "H", tags: ["ok", "BAD!"] },
+        { file: "loop.WAV", bpm: "128", key: "Bbm", tags: "Loop; Music; loop", loop: "yes", order: "3" },
+      ]),
+      "manifest.json",
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const v = validateMetadataRows(r.rows, files);
+    expect(v.ok).toBe(false);
+    if (v.ok) return;
+    expect(v.errors.filter((e) => e.row === 1).map((e) => e.field)).toEqual(["name", "folder", "ucs_cat_id", "loopable", "sort_order", "bpm", "key", "tags"]);
+    expect(v.errors.some((e) => e.row === 2)).toBe(false);
+    const ok = validateMetadataRows([r.rows[1]!], files);
+    expect(ok).toEqual({ ok: true, patches: [{ id: "f2", bpm: 128, musical_key: "Bbm", tags: ["loop", "music"], loopable: true, sort_order: 3 }] });
+  });
+  it("caps size and rows, and the template round-trips", () => {
+    expect(parseMetadataFile("x".repeat(256 * 1024 + 1), "m.csv").ok).toBe(false);
+    expect(parseMetadataFile("file\n" + Array.from({ length: 201 }, (_, i) => `f${i}.wav`).join("\n"), "m.csv").ok).toBe(false);
+    const csv = metadataTemplateCsv([{ originalName: "Click.wav", displayName: "Click, soft", folder: "", ucsCatId: null, loopable: false, sortOrder: 0, bpm: null, musicalKey: null, tags: ["ui"] }]);
+    const r = parseMetadataFile(csv, "t.csv");
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(validateMetadataRows(r.rows, files)).toMatchObject({ ok: true, patches: [{ id: "f1", display_name: "Click, soft", tags: ["ui"] }] });
+  });
+});
+
+describe("hourly rate input", () => {
+  it("parses dollars and validates whole dollars from 1 to 1000", () => {
+    expect(parseHourlyRate("")).toBeNull();
+    expect(parseHourlyRate("$65")).toBe(65);
+    expect(parseHourlyRate("65/hr")).toBe(65);
+    expect(parseHourlyRate("abc")).toBeNaN();
+    const base = { displayName: "A" };
+    expect(profileSchema.safeParse({ ...base, hourlyRateUsd: 65 }).success).toBe(true);
+    expect(profileSchema.safeParse({ ...base, hourlyRateUsd: null }).success).toBe(true);
+    for (const bad of [0, 1001, 12.5, Number.NaN]) expect(profileSchema.safeParse({ ...base, hourlyRateUsd: bad }).success).toBe(false);
+  });
+  it("shows the rate in the hire drawer only when set", () => {
+    useAudioStore.setState({
+      track: {
+        id: "t9", title: "Hit", creatorName: "N", coverImageUrl: "/c.svg", sources: [],
+        hire: { username: "n", displayName: "N", signedIn: true, isSelf: false, hourlyRateUsd: 65, projectTitle: "Hit", projectSlug: "hit" },
+      },
+    });
+    render(<NowPlayingBar />);
+    fireEvent.click(screen.getByTestId("hire-drawer-toggle"));
+    expect(screen.getByTestId("hire-drawer-rate").textContent).toContain("$65/hr");
+    cleanup();
+    useAudioStore.setState({ track: null });
+  });
+});
+
+describe("checksum lines", () => {
+  it("writes sha256sum format relative to the folder", () => {
+    expect(checksumLines([{ path: "Root/a.wav", hash: "ab" }, { path: "Root/x/b.txt", hash: "cd" }], "Root")).toBe("ab  a.wav\ncd  x/b.txt\n");
+  });
+});

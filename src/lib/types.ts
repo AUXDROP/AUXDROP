@@ -187,6 +187,8 @@ export interface HireContext {
   displayName: string;
   signedIn: boolean;
   isSelf: boolean;
+  /** The creator's hourly rate (USD), when they set one. */
+  hourlyRateUsd?: number | null;
   projectTitle?: string | null;
   projectSlug?: string | null;
   packSlug?: string | null;
@@ -217,6 +219,8 @@ export interface CreatorProfile {
   roles: CreatorRole[];
   externalLinks: ExternalLink[];
   openToWork: boolean;
+  /** Creator's own hourly rate in whole US dollars (1..1000); null/absent = not set. */
+  hourlyRateUsd?: number | null;
   /** Creator Pro (set only where discovery shows the Pro marker). */
   isPro?: boolean;
 }
@@ -405,6 +409,10 @@ export interface PackFile {
   loopStartSample: number | null;
   loopEndSample: number | null;
   sortOrder: number;
+  /** Creator-declared (bulk metadata import); null/empty when unset. */
+  bpm?: number | null;
+  musicalKey?: string | null;
+  tags?: string[];
 }
 
 export interface PackSale {

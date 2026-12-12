@@ -1,7 +1,7 @@
 import type { PackFile } from "../types";
 
-export const PACK_FILE_COLUMNS =
-  "id, pack_id, storage_path, original_name, display_name, folder, ucs_cat_id, file_size_bytes, duration_seconds, sample_rate_hz, bit_depth, channels, loopable, loop_start_sample, loop_end_sample, sort_order";
+/** `*` so reads keep working before and after migration 20261217000000 (bpm, musical_key, tags). */
+export const PACK_FILE_COLUMNS = "*";
 
 export interface PackFileRow {
   id: string;
@@ -20,6 +20,9 @@ export interface PackFileRow {
   loop_start_sample: number | string | null;
   loop_end_sample: number | string | null;
   sort_order: number;
+  bpm?: number | null;
+  musical_key?: string | null;
+  tags?: string[] | null;
 }
 
 const num = (v: number | string | null) => (v === null ? null : Number(v));
@@ -42,5 +45,8 @@ export function rowToPackFile(r: PackFileRow): PackFile & { storagePath: string 
     loopStartSample: num(r.loop_start_sample),
     loopEndSample: num(r.loop_end_sample),
     sortOrder: r.sort_order,
+    bpm: r.bpm ?? null,
+    musicalKey: r.musical_key ?? null,
+    tags: r.tags ?? [],
   };
 }
