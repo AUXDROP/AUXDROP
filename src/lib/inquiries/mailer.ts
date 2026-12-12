@@ -12,25 +12,35 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** POSTs to Resend's REST API. Returns 'sent' or 'failed'. */
+/**
+ * POSTs to Resend's REST API. Returns 'sent' or 'failed', never throws: an
+ * unverified domain (403), rate limit (429), or network timeout only means the
+ * email didn't go out; the message is still in the recipient's AUXDROP inbox.
+ */
 export async function sendWithResend(
   apiKey: string,
-  mail: { from: string; to: string; replyTo: string; subject: string; text: string },
+  mail: { from: string; to: string; replyTo?: string; subject: string; text: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<InquiryEmailStatus> {
-  const res = await fetchImpl("https://api.resend.com/emails", {
+  let res: Response;
+  try {
+    res = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: mail.from,
       to: [mail.to],
-      reply_to: mail.replyTo,
+      ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
       subject: mail.subject,
       text: mail.text,
       html: `<pre style="font-family:system-ui,sans-serif;white-space:pre-wrap">${escapeHtml(mail.text)}</pre>`,
     }),
     signal: AbortSignal.timeout(10_000),
-  });
+    });
+  } catch (e) {
+    console.error("[email] Resend unreachable:", e instanceof Error ? e.message : e);
+    return "failed";
+  }
   if (!res.ok) {
     console.error("[inquiry] Resend rejected the email:", res.status, (await res.text().catch(() => "")).slice(0, 300));
     return "failed";

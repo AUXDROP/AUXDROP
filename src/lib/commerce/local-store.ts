@@ -9,7 +9,7 @@ export function isLocalPro(userId: string): boolean {
   return !!p && p.plan === "pro" && (p.status === "active" || p.status === "trialing");
 }
 
-export function localPlan(userId: string): CreatorPlan & { stripeCustomerId: string | null } {
+export function localPlan(userId: string): CreatorPlan & { stripeCustomerId: string | null; stripeSubscriptionId: string | null } {
   const p = localStore().plans.get(userId);
   return {
     plan: p?.plan ?? "free",
@@ -18,6 +18,7 @@ export function localPlan(userId: string): CreatorPlan & { stripeCustomerId: str
     isPro: isLocalPro(userId),
     hasBillingAccount: !!p?.stripeCustomerId,
     stripeCustomerId: p?.stripeCustomerId ?? null,
+    stripeSubscriptionId: p?.stripeSubscriptionId ?? null,
   };
 }
 
@@ -90,11 +91,18 @@ export function createLocalCommerceStore(): CommerceStore {
     async markOrderPaid(orderId, pi) {
       const o = s.orders.get(orderId);
       if (!o || o.status !== "pending") return null;
-      if (o.kind === "pack" && o.buyerId && o.packId && (await this.findPaidPackOrder(o.buyerId, o.packId))) return null;
+      if (o.kind === "pack" && o.buyerId && o.packId && (await this.findPaidPackOrder(o.buyerId, o.packId))) return "duplicate";
       o.status = "paid";
       o.paidAt = new Date().toISOString();
       o.paymentIntentId = pi;
-      return { kind: o.kind, commissionId: o.commissionId };
+      return { kind: o.kind, commissionId: o.commissionId, amountCents: o.amountCents };
+    },
+    async setOrderStatus(orderId, status, pi) {
+      const o = s.orders.get(orderId);
+      if (!o || (o.status !== "pending" && o.status !== "paid")) return;
+      o.status = status;
+      if (status === "pending") o.paidAt = null;
+      if (pi) o.paymentIntentId = pi;
     },
     async setOrderStatusByPaymentIntent(pi, status) {
       for (const o of s.orders.values()) if (o.paymentIntentId === pi) o.status = status;
@@ -108,13 +116,13 @@ export function createLocalCommerceStore(): CommerceStore {
         ? { id: c.id, studioId: c.studioId, creatorId: c.creatorId, title: c.title, status: c.status, quoteCents: c.quoteCents, paymentMode: c.paymentMode }
         : null;
     },
-    async markCommissionPaid(id) {
+    async markCommissionPaid(id, amountCents) {
       const c = s.commissions.get(id);
-      if (c && c.status === "quoted" && c.paymentMode === "auxdrop") {
-        c.status = "active";
-        c.paidAt = new Date().toISOString();
-        c.updatedAt = c.paidAt;
-      }
+      if (!c || c.status !== "quoted" || c.paymentMode !== "auxdrop" || c.quoteCents !== amountCents) return false;
+      c.status = "active";
+      c.paidAt = new Date().toISOString();
+      c.updatedAt = c.paidAt;
+      return true;
     },
     async getPlan(userId) {
       return localPlan(userId);

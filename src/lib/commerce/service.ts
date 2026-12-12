@@ -62,14 +62,30 @@ export interface CommerceStore {
   findPaidPackOrder(buyerId: string, packId: string): Promise<{ id: string } | null>;
   createOrder(row: NewOrder): Promise<{ id: string }>;
   setCheckoutSession(orderId: string, sessionId: string): Promise<void>;
-  /** pending -> paid; returns the order (null if unknown or not pending). */
-  markOrderPaid(orderId: string, paymentIntentId: string | null): Promise<{ kind: OrderKind; commissionId: string | null } | null>;
+  /**
+   * pending -> paid. Returns the order, null if unknown or not pending, or
+   * "duplicate" when the buyer already owns this pack (a second checkout was
+   * paid): the order stays pending so the caller can refund it.
+   */
+  markOrderPaid(
+    orderId: string,
+    paymentIntentId: string | null,
+  ): Promise<{ kind: OrderKind; commissionId: string | null; amountCents: number } | "duplicate" | null>;
+  /**
+   * Moves a pending or paid order to failed (Checkout couldn't start), refunded
+   * (AUXDROP refunded a payment it couldn't honour), or back to pending (that
+   * refund failed, so Stripe's retry of the event tries again).
+   */
+  setOrderStatus(orderId: string, status: "pending" | "failed" | "refunded", paymentIntentId?: string | null): Promise<void>;
   setOrderStatusByPaymentIntent(paymentIntentId: string, status: OrderStatus): Promise<void>;
   expireOrderBySession(sessionId: string): Promise<void>;
   getCommissionForPayment(id: string): Promise<{ id: string; studioId: string; creatorId: string; title: string; status: string; quoteCents: number | null; paymentMode: string | null } | null>;
-  /** quoted + auxdrop -> active, paid_at = now. */
-  markCommissionPaid(id: string): Promise<void>;
-  getPlan(userId: string): Promise<(CreatorPlan & { stripeCustomerId: string | null }) | null>;
+  /**
+   * quoted + auxdrop + quote still equals the amount paid -> active, paid_at = now.
+   * Returns false when nothing changed (already paid, cancelled, declined, or re-quoted).
+   */
+  markCommissionPaid(id: string, amountCents: number): Promise<boolean>;
+  getPlan(userId: string): Promise<(CreatorPlan & { stripeCustomerId: string | null; stripeSubscriptionId: string | null }) | null>;
   savePlan(userId: string, patch: PlanPatch): Promise<void>;
   findPlanUserByCustomer(customerId: string): Promise<string | null>;
 }
@@ -98,6 +114,8 @@ export interface PaymentGateway {
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>;
   createProCheckout(req: { userId: string; email: string; customerId: string | null; interval: ProInterval; successUrl: string; cancelUrl: string }): Promise<{ url: string }>;
   billingPortal(customerId: string, returnUrl: string): Promise<string>;
+  /** Full refund that also takes back the creator's transfer and AUXDROP's fee. */
+  refund(paymentIntentId: string): Promise<void>;
 }
 
 export type ProInterval = "month" | "year";
@@ -223,7 +241,9 @@ async function paidCheckout(
     ...split,
     status: "pending",
   });
-  const session = await gateway.createCheckout({
+  let session: { id: string; url: string };
+  try {
+    session = await gateway.createCheckout({
     orderId: order.id,
     title: o.title,
     description: o.description,
@@ -233,18 +253,48 @@ async function paidCheckout(
     buyerEmail: buyer.email,
     successUrl: o.successUrl,
     cancelUrl: o.cancelUrl,
-  });
+    });
+  } catch (e) {
+    // Don't leave a pending order behind. Stripe refuses destination charges to
+    // accounts whose onboarding lapsed: re-read the account and say so plainly.
+    await store.setOrderStatus(order.id, "failed");
+    const status = await refreshPayout(store, gateway, o.creatorId).catch(() => null);
+    if (status && !status.chargesEnabled) return { ok: false, error: "The creator hasn't finished setting up payouts yet." };
+    throw e;
+  }
   await store.setCheckoutSession(order.id, session.id);
   if (gateway.mode === "demo") {
     // Local demo: no money moves; complete the order as the webhook would.
-    await completeOrder(store, order.id, null);
+    await completeOrder(store, order.id, null, null);
   }
   return { ok: true, url: session.url };
 }
 
-async function completeOrder(store: CommerceStore, orderId: string, paymentIntentId: string | null) {
+type Refund = (paymentIntentId: string) => Promise<void>;
+
+/**
+ * Marks an order paid. A payment that can't be honoured is refunded in full:
+ * a second checkout for a pack the buyer already owns, or a commission that
+ * was already paid, cancelled, declined, or re-quoted while Checkout was open.
+ */
+async function completeOrder(store: CommerceStore, orderId: string, paymentIntentId: string | null, refund: Refund | null) {
   const order = await store.markOrderPaid(orderId, paymentIntentId);
-  if (order?.kind === "commission" && order.commissionId) await store.markCommissionPaid(order.commissionId);
+  if (order === null) return;
+  if (order !== "duplicate") {
+    if (order.kind !== "commission" || !order.commissionId) return;
+    if (await store.markCommissionPaid(order.commissionId, order.amountCents)) return;
+  }
+  if (!paymentIntentId || !refund) {
+    console.error("[stripe] payment for order", orderId, "can't be honoured and needs a manual refund");
+    return;
+  }
+  try {
+    await refund(paymentIntentId);
+  } catch (e) {
+    if (order !== "duplicate") await store.setOrderStatus(orderId, "pending");
+    throw e;
+  }
+  await store.setOrderStatus(orderId, "refunded", paymentIntentId);
 }
 
 /** Creates (once) the creator's Express account and returns a Stripe onboarding link. */
@@ -334,8 +384,17 @@ function subscriptionPatch(sub: Record<string, unknown>): PlanPatch {
   };
 }
 
-/** Applies one verified Stripe event. Idempotent: replays change nothing. */
-export async function handleStripeEvent(store: CommerceStore, event: StripeEvent): Promise<"handled" | "ignored"> {
+const PRO_STATUSES: readonly PlanStatus[] = ["active", "trialing", "past_due"];
+
+/**
+ * Applies one verified Stripe event. Idempotent: replays change nothing.
+ * `refund` (the gateway's) is used when a payment arrives that can't be honoured.
+ */
+export async function handleStripeEvent(
+  store: CommerceStore,
+  event: StripeEvent,
+  refund: Refund | null = null,
+): Promise<"handled" | "ignored"> {
   const o = event.data.object;
   switch (event.type) {
     case "checkout.session.completed":
@@ -343,12 +402,22 @@ export async function handleStripeEvent(store: CommerceStore, event: StripeEvent
       if (o.mode === "subscription") {
         const userId = meta(o, "auxdrop_user_id") ?? str(o.client_reference_id);
         if (!userId) return "ignored";
-        await store.savePlan(userId, { plan: "pro", status: "active", stripeCustomerId: str(o.customer), stripeSubscriptionId: str(o.subscription) });
+        const subId = str(o.subscription);
+        const current = await store.getPlan(userId);
+        const paid = o.payment_status === "paid" || o.payment_status === "no_payment_required";
+        // customer.subscription.* events carry the real status. A late or retried
+        // checkout event must not switch a cancelled subscription back on.
+        const alreadyTracked = !!subId && current?.stripeSubscriptionId === subId && current.status !== "inactive";
+        if (!paid || alreadyTracked) {
+          await store.savePlan(userId, { stripeCustomerId: str(o.customer), stripeSubscriptionId: subId });
+        } else {
+          await store.savePlan(userId, { plan: "pro", status: "active", stripeCustomerId: str(o.customer), stripeSubscriptionId: subId });
+        }
         return "handled";
       }
       const orderId = meta(o, "order_id");
       if (!orderId || o.payment_status !== "paid") return "ignored";
-      await completeOrder(store, orderId, str(o.payment_intent));
+      await completeOrder(store, orderId, str(o.payment_intent), refund);
       return "handled";
     }
     case "checkout.session.expired":
@@ -380,6 +449,17 @@ export async function handleStripeEvent(store: CommerceStore, event: StripeEvent
       const patch = subscriptionPatch(event.type === "customer.subscription.deleted" ? { ...o, status: "canceled" } : o);
       const userId = meta(o, "auxdrop_user_id") ?? (patch.stripeCustomerId ? await store.findPlanUserByCustomer(patch.stripeCustomerId) : null);
       if (!userId) return "ignored";
+      // An old subscription ending must not cancel a newer one that is live.
+      const current = await store.getPlan(userId);
+      if (
+        current?.stripeSubscriptionId &&
+        patch.stripeSubscriptionId &&
+        current.stripeSubscriptionId !== patch.stripeSubscriptionId &&
+        PRO_STATUSES.includes(current.status) &&
+        !PRO_STATUSES.includes(patch.status!)
+      ) {
+        return "ignored";
+      }
       await store.savePlan(userId, patch);
       return "handled";
     }

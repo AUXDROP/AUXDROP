@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getBackendMode, hasSupabaseSecretKey } from "@/lib/backend";
+import { getPaymentGateway } from "@/lib/commerce/gateway";
 import { stripeEnv, verifyStripeSignature } from "@/lib/commerce/stripe";
 import { createSupabaseCommerceStore } from "@/lib/commerce/supabase-store";
 import { handleStripeEvent, type StripeEvent } from "@/lib/commerce/service";
@@ -30,7 +31,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Bad JSON" }, { status: 400 });
   }
   try {
-    const result = await handleStripeEvent(createSupabaseCommerceStore(), event);
+    const gateway = getPaymentGateway();
+    const refund = gateway.mode === "stripe" ? (pi: string) => gateway.refund(pi) : null;
+    const result = await handleStripeEvent(createSupabaseCommerceStore(), event, refund);
     return NextResponse.json({ received: true, result });
   } catch (e) {
     console.error("[stripe] webhook failed:", event.type, (e as Error).message);

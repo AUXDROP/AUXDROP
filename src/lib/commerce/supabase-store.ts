@@ -99,11 +99,22 @@ export function createSupabaseCommerceStore(admin: SupabaseClient = createSupaba
         .update({ status: "paid", paid_at: new Date().toISOString(), stripe_payment_intent_id: pi, updated_at: new Date().toISOString() })
         .eq("id", orderId)
         .eq("status", "pending")
-        .select("kind, commission_id")
+        .select("kind, commission_id, amount_cents")
         .maybeSingle();
-      // A second paid order for the same pack hits orders_one_paid_pack; the buyer already owns it.
-      if (error && !/orders_one_paid_pack|duplicate key/.test(error.message)) must(error, "mark paid");
-      return data ? { kind: data.kind as "pack" | "commission", commissionId: (data.commission_id as string | null) ?? null } : null;
+      // A second paid order for the same pack hits orders_one_paid_pack: the buyer
+      // already owns it, so the caller refunds this payment.
+      if (error && /orders_one_paid_pack/.test(error.message)) return "duplicate";
+      must(error, "mark paid");
+      return data
+        ? { kind: data.kind as "pack" | "commission", commissionId: (data.commission_id as string | null) ?? null, amountCents: data.amount_cents as number }
+        : null;
+    },
+    async setOrderStatus(orderId, status, pi) {
+      const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
+      if (status === "pending") patch.paid_at = null;
+      if (pi) patch.stripe_payment_intent_id = pi;
+      const { error } = await admin.from("orders").update(patch).eq("id", orderId).in("status", ["pending", "paid"]);
+      must(error, "order status");
     },
     async setOrderStatusByPaymentIntent(pi, status) {
       const { error } = await admin.from("orders").update({ status, updated_at: new Date().toISOString() }).eq("stripe_payment_intent_id", pi);
@@ -131,15 +142,18 @@ export function createSupabaseCommerceStore(admin: SupabaseClient = createSupaba
           }
         : null;
     },
-    async markCommissionPaid(id) {
+    async markCommissionPaid(id, amountCents) {
       const now = new Date().toISOString();
-      const { error } = await admin
+      const { data, error } = await admin
         .from("commissions")
         .update({ status: "active", paid_at: now, updated_at: now })
         .eq("id", id)
         .eq("status", "quoted")
-        .eq("payment_mode", "auxdrop");
+        .eq("payment_mode", "auxdrop")
+        .eq("quote_cents", amountCents)
+        .select("id");
       must(error, "commission paid");
+      return (data?.length ?? 0) > 0;
     },
     async getPlan(userId) {
       const { data } = await admin.from("creator_plans").select("*").eq("user_id", userId).maybeSingle();
@@ -152,6 +166,7 @@ export function createSupabaseCommerceStore(admin: SupabaseClient = createSupaba
         isPro: plan === "pro" && (status === "active" || status === "trialing"),
         hasBillingAccount: !!data?.stripe_customer_id,
         stripeCustomerId: (data?.stripe_customer_id as string | null) ?? null,
+        stripeSubscriptionId: (data?.stripe_subscription_id as string | null) ?? null,
       };
     },
     async savePlan(userId, patch) {
