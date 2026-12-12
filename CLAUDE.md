@@ -235,7 +235,7 @@ Never commit real keys. `.env.local` is gitignored; Vercel stores production val
 1. `/api/health` shows `payments: "stripe"`, `stripeConfigured: true`, `stripeWebhookConfigured: true`.
 2. Creator: **Account → Selling & payouts** → **Connect payouts with Stripe** → finish Stripe's test onboarding → back on Selling it says payouts are ready.
 3. Open your pack → **Files & pricing** → upload two WAVs → set a price of $12 → the pack page shows **$12.00** and **Buy**.
-4. Second account: **Buy** → Stripe test card `4242 4242 4242 4242` → **Account → Purchases** shows the order and a license key; **Unity** downloads a zip with `.meta` files next to the WAVs.
+4. Second account: **Buy** → Stripe test card `4242 4242 4242 4242` → **Account → Purchases** shows the order and a license key; **Unity** downloads a zip holding a `.unitypackage`; double-click it in a Unity project and the WAVs import under `Assets/AUXDROP/<Pack>/` with an `<Pack>_AudioLibrary` asset. **FMOD** and **Wwise** zips open as projects (`.fspro` / `.wproj`); note anything the engine refuses, since these were generated without opening them in the apps.
 5. Creator: Selling shows the sale with your share and the fee. Stripe dashboard shows the transfer to the connected account.
 6. Second account: open the creator's profile → **Hire for custom audio** → send a request. Creator quotes "pay on AUXDROP" → studio pays → status **In progress** → creator delivers a link → studio **Complete**.
 7. **Account → Creator Pro** → **$9 / month** → test card → the plan shows Pro and the fee drops to 5%.
