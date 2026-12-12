@@ -26,6 +26,7 @@ const SITE = "https://auxdrop.com";
 function recordingGateway(mode: PaymentGateway["mode"] = "stripe") {
   const checkouts: CheckoutRequest[] = [];
   const refunds: string[] = [];
+  const reversals: string[] = [];
   const gw: PaymentGateway = {
     mode,
     proIntervals: ["month", "year"],
@@ -42,8 +43,11 @@ function recordingGateway(mode: PaymentGateway["mode"] = "stripe") {
     refund: async (pi) => {
       refunds.push(pi);
     },
+    reverseDisputedTransfer: async (charge, dispute) => {
+      reversals.push(`${charge}:${dispute}`);
+    },
   };
-  return { gw, checkouts, refunds };
+  return { gw, checkouts, refunds, reversals };
 }
 
 function seedPack(opts: { priceCents: number | null; files?: number; creatorId?: string }) {
@@ -203,6 +207,36 @@ describe("Stripe client", () => {
     expect(p.get("payment_intent")).toBe("pi_9");
     expect(p.get("reverse_transfer")).toBe("true");
     expect(p.get("refund_application_fee")).toBe("true");
+  });
+});
+
+describe("Stripe client: dispute transfer reversal", () => {
+  function stub(transfer: unknown) {
+    const calls: { url: string; method: string; body: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, method: String(init.method), body: String(init.body), headers: init.headers as Record<string, string> });
+      return new Response(JSON.stringify(url.includes("/charges/") ? { id: "ch_1", transfer } : { id: "trr_1" }), { status: 200 });
+    });
+    return calls;
+  }
+  const gw = () => createStripeGateway("sk_test_x", { month: null, year: null });
+
+  it("reverses what is left of the creator's transfer, keyed per dispute", async () => {
+    const calls = stub({ id: "tr_1", amount: 1350, amount_reversed: 0 });
+    await gw().reverseDisputedTransfer("ch_1", "dp_1");
+    expect(calls[0]!.url).toBe("https://api.stripe.com/v1/charges/ch_1?expand%5B0%5D=transfer");
+    expect(calls[1]!.url).toBe("https://api.stripe.com/v1/transfers/tr_1/reversals");
+    expect(calls[1]!.headers["Idempotency-Key"]).toBe("dispute-reversal-dp_1");
+    expect(new URLSearchParams(calls[1]!.body).get("amount")).toBe("1350");
+  });
+
+  it("does nothing when the transfer is already fully reversed or the charge has none", async () => {
+    let calls = stub({ id: "tr_1", amount: 1350, amount_reversed: 1350 });
+    await gw().reverseDisputedTransfer("ch_1", "dp_1");
+    expect(calls).toHaveLength(1);
+    calls = stub(null);
+    await gw().reverseDisputedTransfer("ch_1", "dp_1");
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -485,5 +519,115 @@ describe("payouts and Pro", () => {
     const user = { id: randomUUID(), email: "c@x.io" };
     expect(await startProCheckout(store, gw, user, "year", SITE)).toMatchObject({ ok: false });
     expect(await startProCheckout(store, gw, user, "month", SITE)).toMatchObject({ ok: true });
+  });
+});
+
+describe("disputes (chargebacks)", () => {
+  const ev = (type: string, object: Record<string, unknown>) => ({ id: `evt_${randomUUID()}`, type, data: { object } });
+  const dispute = (type: "created" | "closed", status: string, pi = "pi_d", id = "dp_1") =>
+    ev(`charge.dispute.${type}`, { id, object: "dispute", charge: "ch_d", payment_intent: pi, status, amount: 1500 });
+
+  async function paidPackOrder() {
+    const store = createLocalCommerceStore();
+    const { gw, reversals } = recordingGateway();
+    const p = seedPack({ priceCents: 1500 });
+    ready(p.creatorId);
+    const buyer = { id: randomUUID(), email: "b@x.io" };
+    await startPackCheckout(store, gw, buyer, p.slug, SITE);
+    const order = [...localStore().orders.values()][0]!;
+    await handleStripeEvent(store, ev("checkout.session.completed", { mode: "payment", payment_status: "paid", payment_intent: "pi_d", metadata: { order_id: order.id } }));
+    const mails: { toUserId: string; subject: string; text: string }[] = [];
+    const deps = {
+      reverseTransfer: gw.reverseDisputedTransfer.bind(gw),
+      notifier: { notify: async (m: { toUserId: string; subject: string; text: string }) => void mails.push(m) },
+      siteUrl: SITE,
+    };
+    return { store, gw, order, p, buyer, reversals, mails, deps };
+  }
+
+  it("a new dispute freezes the order at once and emails the creator once", async () => {
+    const { store, order, p, mails, deps } = await paidPackOrder();
+    expect(await handleStripeEvent(store, dispute("created", "needs_response"), null, deps)).toBe("handled");
+    expect(order).toMatchObject({ status: "disputed", disputeId: "dp_1", disputeOutcome: null });
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ toUserId: p.creatorId });
+    expect(mails[0]!.subject).toContain("disputed");
+    expect(mails[0]!.text).toContain("downloads are paused");
+  });
+
+  it("a won dispute restores access; replays and a late 'created' change nothing", async () => {
+    const { store, order, reversals, mails, deps } = await paidPackOrder();
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    await handleStripeEvent(store, dispute("closed", "won"), null, deps);
+    expect(order).toMatchObject({ status: "paid", disputeOutcome: "won" });
+    await handleStripeEvent(store, dispute("closed", "won"), null, deps);
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    expect(order.status).toBe("paid");
+    expect(reversals).toEqual([]);
+    expect(mails.map((m) => m.subject)).toEqual([expect.stringContaining("disputed"), expect.stringContaining("Dispute closed")]);
+  });
+
+  it("a lost dispute refunds the order, reverses the creator's transfer once, and blocks buying it again", async () => {
+    const { store, gw, order, p, buyer, reversals, mails, deps } = await paidPackOrder();
+    await handleStripeEvent(store, dispute("created", "needs_response"), null, deps);
+    // While open, the buyer can't start a second purchase.
+    expect(await startPackCheckout(store, gw, buyer, p.slug, SITE)).toMatchObject({ ok: false, error: expect.stringContaining("disputed") });
+    await handleStripeEvent(store, dispute("closed", "lost"), null, deps);
+    expect(order).toMatchObject({ status: "refunded", disputeOutcome: "lost" });
+    expect(order.transferReversedAt).toBeTruthy();
+    expect(reversals).toEqual(["ch_d:dp_1"]);
+    await handleStripeEvent(store, dispute("closed", "lost"), null, deps);
+    expect(reversals).toEqual(["ch_d:dp_1"]);
+    expect(mails.filter((m) => m.subject.includes("Dispute lost"))).toHaveLength(1);
+    expect(await startPackCheckout(store, gw, buyer, p.slug, SITE)).toMatchObject({ ok: false, error: expect.stringContaining("chargeback") });
+  });
+
+  it("'closed' before 'created' (out of order) settles the order and the late 'created' doesn't freeze it", async () => {
+    const lost = await paidPackOrder();
+    await handleStripeEvent(lost.store, dispute("closed", "lost"), null, lost.deps);
+    await handleStripeEvent(lost.store, dispute("created", "needs_response"), null, lost.deps);
+    expect(lost.order).toMatchObject({ status: "refunded", disputeOutcome: "lost" });
+    expect(lost.reversals).toHaveLength(1);
+
+    resetLocalStore();
+    const won = await paidPackOrder();
+    await handleStripeEvent(won.store, dispute("closed", "won"), null, won.deps);
+    await handleStripeEvent(won.store, dispute("created", "needs_response"), null, won.deps);
+    expect(won.order).toMatchObject({ status: "paid", disputeOutcome: "won" });
+    expect(won.mails.map((m) => m.subject)).toEqual([expect.stringContaining("Dispute closed")]);
+  });
+
+  it("if the transfer reversal fails, the event fails and Stripe's retry reverses it (without a second email)", async () => {
+    const { store, order, mails, deps } = await paidPackOrder();
+    let fail = true;
+    const calls: string[] = [];
+    const flaky = { ...deps, reverseTransfer: async (c: string, d: string) => {
+      calls.push(d);
+      if (fail) throw new Error("Stripe 500");
+    } };
+    await expect(handleStripeEvent(store, dispute("closed", "lost"), null, flaky)).rejects.toThrow("Stripe 500");
+    expect(order.status).toBe("refunded");
+    expect(order.transferReversedAt).toBeFalsy();
+    fail = false;
+    await handleStripeEvent(store, dispute("closed", "lost"), null, flaky);
+    expect(order.transferReversedAt).toBeTruthy();
+    expect(calls).toEqual(["dp_1", "dp_1"]);
+    expect(mails).toHaveLength(1);
+  });
+
+  it("an email failure never fails the webhook; inquiries close without a chargeback restore access", async () => {
+    const { store, order, deps } = await paidPackOrder();
+    const broken = { ...deps, notifier: { notify: async () => { throw new Error("Resend down"); } } };
+    await handleStripeEvent(store, dispute("created", "warning_needs_response"), null, broken);
+    expect(order.status).toBe("disputed");
+    await handleStripeEvent(store, dispute("closed", "warning_closed"), null, broken);
+    expect(order).toMatchObject({ status: "paid", disputeOutcome: "warning_closed" });
+  });
+
+  it("disputes on payments that aren't AUXDROP orders are ignored", async () => {
+    const { store, deps } = await paidPackOrder();
+    expect(await handleStripeEvent(store, dispute("created", "needs_response", "pi_other", "dp_x"), null, deps)).toBe("ignored");
+    expect(await handleStripeEvent(store, ev("charge.dispute.created", { id: "dp_y", status: "needs_response" }), null, deps)).toBe("ignored");
   });
 });

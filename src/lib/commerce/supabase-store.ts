@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "../supabase/admin";
-import type { PlanStatus } from "../types";
+import type { DisputeOutcome, OrderKind, OrderStatus, PlanStatus } from "../types";
 import type { CommerceStore } from "./service";
 
 /**
@@ -127,6 +127,81 @@ export function createSupabaseCommerceStore(admin: SupabaseClient = createSupaba
         .eq("stripe_checkout_session_id", sessionId)
         .eq("status", "pending");
       must(error, "expire order");
+    },
+    async findOrderByPaymentIntent(pi) {
+      const { data } = await admin
+        .from("orders")
+        .select("id, kind, status, creator_id, title, amount_cents, creator_payout_cents, stripe_dispute_id, dispute_outcome, transfer_reversed_at")
+        .eq("stripe_payment_intent_id", pi)
+        .maybeSingle();
+      return data
+        ? {
+            id: data.id as string,
+            kind: data.kind as OrderKind,
+            status: data.status as OrderStatus,
+            creatorId: (data.creator_id as string | null) ?? null,
+            title: data.title as string,
+            amountCents: data.amount_cents as number,
+            creatorPayoutCents: data.creator_payout_cents as number,
+            disputeId: (data.stripe_dispute_id as string | null) ?? null,
+            disputeOutcome: (data.dispute_outcome as DisputeOutcome | null) ?? null,
+            transferReversedAt: (data.transfer_reversed_at as string | null) ?? null,
+          }
+        : null;
+    },
+    async openDispute(orderId, disputeId, stripeStatus) {
+      const now = new Date().toISOString();
+      const { data, error } = await admin
+        .from("orders")
+        .update({
+          status: "disputed",
+          stripe_dispute_id: disputeId,
+          dispute_status: stripeStatus.slice(0, 40),
+          dispute_outcome: null,
+          disputed_at: now,
+          dispute_closed_at: null,
+          updated_at: now,
+        })
+        .eq("id", orderId)
+        .eq("status", "paid")
+        .or(`dispute_outcome.is.null,stripe_dispute_id.neq.${disputeId.replace(/[^A-Za-z0-9_]/g, "")}`)
+        .select("id");
+      must(error, "open dispute");
+      return (data?.length ?? 0) > 0;
+    },
+    async closeDispute(orderId, disputeId, stripeStatus, outcome) {
+      const now = new Date().toISOString();
+      const { data, error } = await admin
+        .from("orders")
+        .update({ stripe_dispute_id: disputeId, dispute_status: stripeStatus.slice(0, 40), dispute_outcome: outcome, dispute_closed_at: now, updated_at: now })
+        .eq("id", orderId)
+        .is("dispute_outcome", null)
+        .select("id");
+      must(error, "close dispute");
+      const status =
+        outcome === "lost"
+          ? await admin.from("orders").update({ status: "refunded", updated_at: now }).eq("id", orderId).in("status", ["paid", "disputed"])
+          : await admin.from("orders").update({ status: "paid", updated_at: now }).eq("id", orderId).eq("status", "disputed");
+      must(status.error, "dispute status");
+      return (data?.length ?? 0) > 0;
+    },
+    async markTransferReversed(orderId) {
+      const now = new Date().toISOString();
+      const { error } = await admin.from("orders").update({ transfer_reversed_at: now, updated_at: now }).eq("id", orderId).is("transfer_reversed_at", null);
+      must(error, "transfer reversed");
+    },
+    async packDisputeBlock(buyerId, packId) {
+      const { data } = await admin
+        .from("orders")
+        .select("status, dispute_outcome")
+        .eq("kind", "pack")
+        .eq("buyer_id", buyerId)
+        .eq("pack_id", packId)
+        .or("status.eq.disputed,dispute_outcome.eq.lost")
+        .limit(5);
+      const rows = (data ?? []) as { status: string; dispute_outcome: string | null }[];
+      if (rows.some((r) => r.status === "disputed")) return "disputed";
+      return rows.some((r) => r.dispute_outcome === "lost") ? "lost" : null;
     },
     async getCommissionForPayment(id) {
       const { data } = await admin.from("commissions").select("id, studio_id, creator_id, title, status, quote_cents, payment_mode").eq("id", id).maybeSingle();

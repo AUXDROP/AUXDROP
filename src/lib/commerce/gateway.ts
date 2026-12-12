@@ -97,6 +97,23 @@ export function createStripeGateway(secretKey: string, prices: { month: string |
         `refund-${paymentIntentId}`,
       );
     },
+    async reverseDisputedTransfer(chargeId, disputeId) {
+      const charge = await call<{ transfer?: { id: string; amount: number; amount_reversed: number } | string | null }>(
+        "GET",
+        `charges/${encodeURIComponent(chargeId)}`,
+        { expand: ["transfer"] },
+      );
+      const t = charge.transfer;
+      if (!t || typeof t === "string") return; // no destination transfer on this charge
+      const left = t.amount - t.amount_reversed;
+      if (left <= 0) return; // already reversed (e.g. by an earlier refund)
+      await call(
+        "POST",
+        `transfers/${encodeURIComponent(t.id)}/reversals`,
+        { amount: left, metadata: { auxdrop_reason: "dispute_lost", dispute_id: disputeId } },
+        `dispute-reversal-${disputeId}`,
+      );
+    },
   };
 }
 
@@ -129,6 +146,7 @@ export function createDemoGateway(): PaymentGateway {
       return returnUrl;
     },
     async refund() {},
+    async reverseDisputedTransfer() {},
   };
 }
 
@@ -143,6 +161,7 @@ const OFF: PaymentGateway = {
   createProCheckout: () => Promise.reject(new Error("Payments are not configured")),
   billingPortal: () => Promise.reject(new Error("Payments are not configured")),
   refund: () => Promise.reject(new Error("Payments are not configured")),
+  reverseDisputedTransfer: () => Promise.reject(new Error("Payments are not configured")),
 };
 
 /**

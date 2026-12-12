@@ -4,6 +4,8 @@ import { getPaymentGateway } from "@/lib/commerce/gateway";
 import { stripeEnv, verifyStripeSignature } from "@/lib/commerce/stripe";
 import { createSupabaseCommerceStore } from "@/lib/commerce/supabase-store";
 import { handleStripeEvent, type StripeEvent } from "@/lib/commerce/service";
+import { getSiteUrl } from "@/lib/env";
+import { createEmailNotifier } from "@/lib/notify/email";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,7 +35,11 @@ export async function POST(request: NextRequest) {
   try {
     const gateway = getPaymentGateway();
     const refund = gateway.mode === "stripe" ? (pi: string) => gateway.refund(pi) : null;
-    const result = await handleStripeEvent(createSupabaseCommerceStore(), event, refund);
+    const result = await handleStripeEvent(createSupabaseCommerceStore(), event, refund, {
+      reverseTransfer: gateway.mode === "stripe" ? (charge, dispute) => gateway.reverseDisputedTransfer(charge, dispute) : null,
+      notifier: createEmailNotifier(),
+      siteUrl: getSiteUrl(),
+    });
     return NextResponse.json({ received: true, result });
   } catch (e) {
     console.error("[stripe] webhook failed:", event.type, (e as Error).message);

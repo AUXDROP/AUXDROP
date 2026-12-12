@@ -393,7 +393,9 @@ export interface PackSale {
   feeBps: number;
 }
 
-export type OrderStatus = "pending" | "paid" | "refunded" | "failed" | "expired";
+export type OrderStatus = "pending" | "paid" | "refunded" | "failed" | "expired" | "disputed";
+/** Stripe dispute statuses that close a dispute. Anything but "lost" restores access. */
+export type DisputeOutcome = "won" | "lost" | "warning_closed" | "prevented";
 export type OrderKind = "pack" | "commission";
 
 export interface Order {

@@ -9,8 +9,9 @@
  * backend a "demo" gateway stands in for Stripe and nothing is charged.
  */
 import type { Result } from "../publish/service";
-import type { CreatorPlan, OrderKind, OrderStatus, PayoutStatus, PlanStatus } from "../types";
-import { feeBpsFor, splitAmount } from "./fees";
+import type { CreatorPlan, DisputeOutcome, OrderKind, OrderStatus, PayoutStatus, PlanStatus } from "../types";
+import type { CommissionNotifier } from "../commissions/service";
+import { feeBpsFor, formatUsd, splitAmount } from "./fees";
 
 export interface SalePack {
   id: string;
@@ -42,6 +43,20 @@ export interface PayoutRow {
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
+}
+
+/** What the dispute handlers need to know about an order. */
+export interface DisputeOrder {
+  id: string;
+  kind: OrderKind;
+  status: OrderStatus;
+  creatorId: string | null;
+  title: string;
+  amountCents: number;
+  creatorPayoutCents: number;
+  disputeId: string | null;
+  disputeOutcome: DisputeOutcome | null;
+  transferReversedAt: string | null;
 }
 
 export interface PlanPatch {
@@ -79,6 +94,22 @@ export interface CommerceStore {
   setOrderStatus(orderId: string, status: "pending" | "failed" | "refunded", paymentIntentId?: string | null): Promise<void>;
   setOrderStatusByPaymentIntent(paymentIntentId: string, status: OrderStatus): Promise<void>;
   expireOrderBySession(sessionId: string): Promise<void>;
+  findOrderByPaymentIntent(paymentIntentId: string): Promise<DisputeOrder | null>;
+  /**
+   * paid -> disputed, recording the dispute. Refused (false) when the order
+   * isn't paid or this same dispute already closed (events out of order).
+   */
+  openDispute(orderId: string, disputeId: string, stripeStatus: string): Promise<boolean>;
+  /**
+   * Records the outcome once (true only for the call that recorded it), then
+   * sets the status: anything but lost turns disputed back to paid; lost turns
+   * paid or disputed into refunded. The status step runs on every call, so a
+   * retry after a crash between the two still finishes.
+   */
+  closeDispute(orderId: string, disputeId: string, stripeStatus: string, outcome: DisputeOutcome): Promise<boolean>;
+  markTransferReversed(orderId: string): Promise<void>;
+  /** Why this buyer can't buy this pack again: an open dispute, or a dispute they lost. */
+  packDisputeBlock(buyerId: string, packId: string): Promise<"disputed" | "lost" | null>;
   getCommissionForPayment(id: string): Promise<{ id: string; studioId: string; creatorId: string; title: string; status: string; quoteCents: number | null; paymentMode: string | null } | null>;
   /**
    * quoted + auxdrop + quote still equals the amount paid -> active, paid_at = now.
@@ -116,6 +147,12 @@ export interface PaymentGateway {
   billingPortal(customerId: string, returnUrl: string): Promise<string>;
   /** Full refund that also takes back the creator's transfer and AUXDROP's fee. */
   refund(paymentIntentId: string): Promise<void>;
+  /**
+   * After a lost dispute: reverses what is left of the charge's transfer to the
+   * creator (Stripe debits the platform for the dispute, not the creator).
+   * Idempotent per dispute.
+   */
+  reverseDisputedTransfer(chargeId: string, disputeId: string): Promise<void>;
 }
 
 export type ProInterval = "month" | "year";
@@ -150,6 +187,9 @@ export async function startPackCheckout(
   if (pack.priceCents === null) return { ok: false, error: "This pack isn't sold on AUXDROP." };
   if (pack.fileCount < 1) return { ok: false, error: "The creator hasn't uploaded the files yet." };
   if (await store.findPaidPackOrder(buyer.id, pack.id)) return { ok: true, url: `${PURCHASES}?pack=${pack.slug}` };
+  const block = await store.packDisputeBlock(buyer.id, pack.id);
+  if (block === "disputed") return { ok: false, error: "Your payment for this pack is disputed with your bank, so it can't be bought again until that's settled." };
+  if (block === "lost") return { ok: false, error: "This pack can't be bought again on this account after a chargeback." };
 
   if (pack.priceCents === 0) {
     await store.createOrder({
@@ -385,6 +425,99 @@ function subscriptionPatch(sub: Record<string, unknown>): PlanPatch {
 }
 
 const PRO_STATUSES: readonly PlanStatus[] = ["active", "trialing", "past_due"];
+const CLOSED_DISPUTE: readonly DisputeOutcome[] = ["won", "lost", "warning_closed", "prevented"];
+
+export interface WebhookDeps {
+  /** gateway.reverseDisputedTransfer; null when Stripe isn't live. */
+  reverseTransfer?: ((chargeId: string, disputeId: string) => Promise<void>) | null;
+  /** Emails the creator. Failures are logged and never fail the webhook. */
+  notifier?: CommissionNotifier | null;
+  siteUrl?: string;
+}
+
+async function notifyCreator(deps: WebhookDeps, toUserId: string | null, subject: string, text: string) {
+  if (!deps.notifier || !toUserId) return;
+  try {
+    await deps.notifier.notify({ toUserId, replyToUserId: null, subject, text });
+  } catch (e) {
+    console.error("[stripe] dispute email failed:", e instanceof Error ? e.message : e);
+  }
+}
+
+function disputeEmail(order: DisputeOrder, phase: "opened" | DisputeOutcome, siteUrl: string): { subject: string; text: string } {
+  const what = order.kind === "commission" ? `the commission "${order.title}"` : `"${order.title}"`;
+  const payout = formatUsd(order.creatorPayoutCents);
+  const link = `${siteUrl}/account/selling`;
+  if (phase === "opened") {
+    return {
+      subject: `[AUXDROP] A buyer disputed a payment for ${order.title}`,
+      text:
+        `A buyer asked their bank to reverse their ${formatUsd(order.amountCents)} payment for ${what}.\n\n` +
+        (order.kind === "pack" ? "Their downloads are paused while the bank reviews it.\n" : "") +
+        `If the bank sides with the buyer, your ${payout} share of this sale is taken back. If AUXDROP wins, nothing changes for you.\n` +
+        `We'll email you again when it's decided.\n\nYour sales: ${link}\n`,
+    };
+  }
+  if (phase === "lost") {
+    return {
+      subject: `[AUXDROP] Dispute lost: ${order.title}`,
+      text:
+        `The bank decided the dispute over ${what} in the buyer's favour.\n\n` +
+        `The order is now refunded and your ${payout} share has been taken back from your Stripe balance.` +
+        (order.kind === "pack" ? " The buyer's access to the pack is closed for good.\n" : "\n") +
+        `\nYour sales: ${link}\n`,
+    };
+  }
+  return {
+    subject: `[AUXDROP] Dispute closed: ${order.title}`,
+    text:
+      `The dispute over ${what} closed in AUXDROP's favour. You keep your ${payout} share` +
+      (order.kind === "pack" ? " and the buyer's downloads are back on.\n" : ".\n") +
+      `\nYour sales: ${link}\n`,
+  };
+}
+
+/** charge.dispute.created / charge.dispute.closed. Safe to replay and to receive out of order. */
+async function handleDispute(store: CommerceStore, event: StripeEvent, deps: WebhookDeps): Promise<"handled" | "ignored"> {
+  const o = event.data.object;
+  const disputeId = str(o.id);
+  const pi = str(o.payment_intent);
+  const status = str(o.status) ?? "";
+  if (!disputeId || !pi) return "ignored";
+  const order = await store.findOrderByPaymentIntent(pi);
+  // Not an AUXDROP order (e.g. a Creator Pro invoice): nothing to freeze.
+  if (!order) return "ignored";
+  const siteUrl = deps.siteUrl ?? "https://auxdrop.com";
+
+  if (event.type === "charge.dispute.created") {
+    // The close for this dispute already arrived: don't freeze again.
+    if (order.disputeId === disputeId && order.disputeOutcome) return "handled";
+    if (await store.openDispute(order.id, disputeId, status)) {
+      const m = disputeEmail(order, "opened", siteUrl);
+      await notifyCreator(deps, order.creatorId, m.subject, m.text);
+    }
+    return "handled";
+  }
+
+  const outcome = (CLOSED_DISPUTE as readonly string[]).includes(status) ? (status as DisputeOutcome) : null;
+  if (!outcome) return "ignored";
+  const recorded = await store.closeDispute(order.id, disputeId, status, outcome);
+  if (recorded) {
+    const m = disputeEmail(order, outcome, siteUrl);
+    await notifyCreator(deps, order.creatorId, m.subject, m.text);
+  }
+  if (outcome === "lost" && !order.transferReversedAt && order.creatorPayoutCents > 0) {
+    const charge = str(o.charge);
+    if (!deps.reverseTransfer || !charge) {
+      console.error("[stripe] lost dispute", disputeId, "needs the creator transfer reversed by hand");
+      return "handled";
+    }
+    // Throws on failure: the webhook returns 500 and Stripe's retry tries again.
+    await deps.reverseTransfer(charge, disputeId);
+    await store.markTransferReversed(order.id);
+  }
+  return "handled";
+}
 
 /**
  * Applies one verified Stripe event. Idempotent: replays change nothing.
@@ -394,9 +527,13 @@ export async function handleStripeEvent(
   store: CommerceStore,
   event: StripeEvent,
   refund: Refund | null = null,
+  deps: WebhookDeps = {},
 ): Promise<"handled" | "ignored"> {
   const o = event.data.object;
   switch (event.type) {
+    case "charge.dispute.created":
+    case "charge.dispute.closed":
+      return handleDispute(store, event, deps);
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       if (o.mode === "subscription") {

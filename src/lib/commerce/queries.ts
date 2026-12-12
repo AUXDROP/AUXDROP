@@ -130,7 +130,7 @@ export async function listOrders(userId: string, side: "buyer" | "creator"): Pro
     .from("orders")
     .select(ORDER_COLUMNS)
     .eq(side === "buyer" ? "buyer_id" : "creator_id", userId)
-    .in("status", ["paid", "refunded", "failed"])
+    .in("status", ["paid", "refunded", "failed", "disputed"])
     .order("created_at", { ascending: false })
     .limit(200);
   return ((data ?? []) as unknown as OrderRow[]).map((r) => rowToOrder(r, side === "buyer"));
